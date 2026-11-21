@@ -5,6 +5,7 @@ import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.render.ModelRenderRegistry;
 import decok.dfcdvadstf.catframe.model.render.api.RenderContext;
 import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
+import decok.dfcdvadstf.catframe.model.render.extension.LightPolicyExtension;
 import decok.dfcdvadstf.catframe.model.render.extension.ao.light.CardinalLighting;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.IIcon;
@@ -28,9 +29,10 @@ import java.util.List;
  * <p>
  * Phase policy (brightness baseline / GL lighting mode decision) has been moved out to the built-in
  * {@code LightPolicyExtension} (which writes {@code brightnessOverride} during the extension chain apply;
- * the override always takes priority over the constructor input) and {@link RenderPhasePolicy}
- * (the single computation helper): this class no longer makes any decision based on {@code RenderPhase},
- * and only falls back to computing via {@code RenderPhasePolicy} when
+ * the override always takes priority over the constructor input, and it also hosts the single brightness
+ * computation) and {@link RenderPhasePolicy}
+ * (the GL lighting mode judgment): this class no longer makes any decision based on {@code RenderPhase},
+ * and only falls back to computing via {@code LightPolicyExtension.baselineBrightness} when
  * {@code RenderSubmit.baselineBrightness = -1} (direct constructors / built-in extension absent) as a
  * chain-missing fallback (fallback retained).
  * The residual "geometry / shading emission rules" (per-face-direction baked shade, GUI screen-space
@@ -67,12 +69,12 @@ public final class QuadWriter {
         boolean hasVertices = false;
         // Brightness baseline: on the normal path the built-in LightPolicyExtension writes brightnessOverride
         // during apply (the override takes priority over this constructor input); this is only a fallback - -1
-        // (direct constructors / chain missing) falls back to computing per phase via RenderPhasePolicy (fallback retained).
+        // (direct constructors / chain missing) falls back to computing per phase via LightPolicyExtension (fallback retained).
         // The base brightness is quad-independent, so hoisting it outside the loop eliminates repeated per-quad sampling
         // (the per-vertex AO path overrides it via aoBrightness).
         int baseBrightness = s.baselineBrightness >= 0
                 ? s.baselineBrightness
-                : RenderPhasePolicy.baselineBrightness(s.phase, s.world, s.x, s.y, s.z, s.block);
+                : LightPolicyExtension.baselineBrightness(s.phase, s.world, s.x, s.y, s.z, s.block);
         for (BakedQuad q : allQuads) {
             // Directional shading: take the CardinalLighting coefficient by face direction.
             float baseShade = CardinalLighting.DEFAULT.byFace(q.face);
@@ -237,11 +239,11 @@ public final class QuadWriter {
         // Brightness (lightmap): on the normal path the built-in LightPolicyExtension (relayed computation in
         // beforePart → writes brightnessOverride in apply, which takes priority over this constructor input); this is
         // only a fallback - -1 (direct constructors / chain missing) falls back to computing per phase via
-        // RenderPhasePolicy, preserving the semantics of dropped items being as dark as their surroundings at night /
+        // LightPolicyExtension, preserving the semantics of dropped items being as dark as their surroundings at night /
         // with no light source, and GUI being always 255.
         int baseBrightness = s.baselineBrightness >= 0
                 ? s.baselineBrightness
-                : RenderPhasePolicy.baselineBrightness(s.phase, s.world, s.x, s.y, s.z, s.block);
+                : LightPolicyExtension.baselineBrightness(s.phase, s.world, s.x, s.y, s.z, s.block);
         boolean hasSolidColor = false;
 
         for (BakedQuad q : allQuads) {
@@ -321,10 +323,10 @@ public final class QuadWriter {
         Vector3d tmpNormal = glLit ? new Vector3d() : null;
 
         // Brightness branch consistent with writeItemQuads: the override written by LightPolicyExtension takes priority;
-        // the -1 fallback here is only a chain-missing safety net (fallback retained, computed per phase via RenderPhasePolicy)
+        // the -1 fallback here is only a chain-missing safety net (fallback retained, computed per phase via LightPolicyExtension)
         int baseBrightness = s.baselineBrightness >= 0
                 ? s.baselineBrightness
-                : RenderPhasePolicy.baselineBrightness(s.phase, s.world, s.x, s.y, s.z, s.block);
+                : LightPolicyExtension.baselineBrightness(s.phase, s.world, s.x, s.y, s.z, s.block);
 
         for (BakedQuad q : allQuads) {
             if (q.solidColor == 0)

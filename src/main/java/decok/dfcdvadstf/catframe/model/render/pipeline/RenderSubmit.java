@@ -97,7 +97,7 @@ public final class RenderSubmit implements RenderSubmitView {
      * this field (light policy lives uniformly in the extension chain); this field serves
      * only as two kinds of fallback: <b>(a)</b> when a direct constructor explicitly
      * specifies it (≥ 0), QuadWriter constructs ctx with it as the baseline; (b)
-     * <b>-1 = unspecified</b> — QuadWriter falls back to computing via RenderPhasePolicy
+     * <b>-1 = unspecified</b> — QuadWriter falls back to computing via LightPolicyExtension
      * by phase (a safety net for a missing chain; fallback retained).
      */
     public final int baselineBrightness;
@@ -121,7 +121,7 @@ public final class RenderSubmit implements RenderSubmitView {
     /**
      * Compatibility overload: baseline brightness unspecified (-1) — on the normal render
      * path it is decided by the built-in LightPolicyExtension at write time; QuadWriter's
-     * -1 fallback (computed via RenderPhasePolicy by phase) only acts as a safety net for
+     * -1 fallback (computed via LightPolicyExtension by phase) only acts as a safety net for
      * a missing chain (fallback retained).
      */
     public RenderSubmit(RenderPhase phase, BlockStateModelPart part, RenderTypeKey type,

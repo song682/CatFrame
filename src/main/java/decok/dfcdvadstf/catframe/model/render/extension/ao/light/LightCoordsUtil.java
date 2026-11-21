@@ -22,9 +22,6 @@ public final class LightCoordsUtil {
     /** Sky-only full brightness (block=0, sky=15). */
     public static final int FULL_SKY = 15728640;
 
-    /** Maximum discrete level of smooth lighting (used by the smoothPack format). */
-    private static final int MAX_SMOOTH_LIGHT_LEVEL = 240;
-
     private LightCoordsUtil() {}
 
     // ==================== Packing / unpacking ====================
@@ -45,13 +42,6 @@ public final class LightCoordsUtil {
     /** Extracts the sky brightness component (0-15) from packed coordinates. */
     public static int sky(int packed) {
         return (packed >> 20) & 15;
-    }
-
-    /**
-     * Replaces the block component in packed coordinates while keeping the sky component.
-     */
-    public static int withBlock(int coords, int block) {
-        return (coords & 0xFF0000) | (block & 15) << 4;
     }
 
     /**

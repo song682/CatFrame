@@ -12,10 +12,9 @@ import java.util.Map;
 /**
  * Unified block model lighting calculator — aligned with 26.1.2 {@code BlockModelLighter}.
  *
- * <p>Provides two lighting paths:
+ * <p>Provides the AO lighting path:
  * <ul>
  *   <li><b>AO path</b> ({@link #prepareQuadAmbientOcclusion}): per-vertex ambient occlusion + smooth lighting blending</li>
- *   <li><b>Flat path</b> ({@link #prepareQuadFlat}): single brightness + directional shading</li>
  * </ul>
  *
  * <p>The AO path also has a legacy variant ({@link #prepareQuadAmbientOcclusionLegacy}) implementing the
@@ -39,6 +38,12 @@ public final class BlockModelLighter {
 
     /** LRU cache capacity. */
     private static final int CACHE_SIZE = 100;
+
+    /**
+     * The four diagonal corner pairs of a quad, indexed as (corner&nbsp;0/1, corner&nbsp;2/3):
+     * {@code 0-2}, {@code 0-3}, {@code 1-2}, {@code 1-3}. Drives the corner fallback loop.
+     */
+    private static final int[][] CORNER_PAIRS = {{0, 2}, {0, 3}, {1, 2}, {1, 3}};
 
     /** ThreadLocal instance, one per render thread (aligned with the 26.1.2 ThreadLocal<Cache> pattern). */
     private static final ThreadLocal<BlockModelLighter> THREAD_LOCAL =
@@ -153,53 +158,28 @@ public final class BlockModelLighter {
         }
 
         // --- Corner shade/light (reuse the side sample when the corner cell is enclosed) ---
-        float shadeCorner02, shadeCorner03, shadeCorner12, shadeCorner13;
-        int lightCorner02, lightCorner03, lightCorner12, lightCorner13;
+        float[] shadeCorner = new float[CORNER_PAIRS.length];
+        int[] lightCorner = new int[CORNER_PAIRS.length];
 
-        // corner 0-2
-        if (blocking[2] && blocking[0]) {
-            shadeCorner02 = shade[0]; lightCorner02 = light[0];
-        } else {
-            int dx = baseX + info.corners[0].getStepX() + info.corners[2].getStepX();
-            int dy = baseY + info.corners[0].getStepY() + info.corners[2].getStepY();
-            int dz = baseZ + info.corners[0].getStepZ() + info.corners[2].getStepZ();
-            Block b02 = world.getBlock(dx, dy, dz);
-            shadeCorner02 = cache.getShadeBrightness(b02, world, dx, dy, dz);
-            lightCorner02 = cache.getBrightness(b02, world, dx, dy, dz);
+        for (int p = 0; p < CORNER_PAIRS.length; p++) {
+            int a = CORNER_PAIRS[p][0];
+            int b = CORNER_PAIRS[p][1];
+            if (blocking[b] && blocking[a]) {
+                shadeCorner[p] = shade[0]; lightCorner[p] = light[0];
+            } else {
+                int dx = baseX + info.corners[a].getStepX() + info.corners[b].getStepX();
+                int dy = baseY + info.corners[a].getStepY() + info.corners[b].getStepY();
+                int dz = baseZ + info.corners[a].getStepZ() + info.corners[b].getStepZ();
+                Block cornerBlock = world.getBlock(dx, dy, dz);
+                shadeCorner[p] = cache.getShadeBrightness(cornerBlock, world, dx, dy, dz);
+                lightCorner[p] = cache.getBrightness(cornerBlock, world, dx, dy, dz);
+            }
         }
-        // corner 0-3
-        if (blocking[3] && blocking[0]) {
-            shadeCorner03 = shade[0]; lightCorner03 = light[0];
-        } else {
-            int dx = baseX + info.corners[0].getStepX() + info.corners[3].getStepX();
-            int dy = baseY + info.corners[0].getStepY() + info.corners[3].getStepY();
-            int dz = baseZ + info.corners[0].getStepZ() + info.corners[3].getStepZ();
-            Block b03 = world.getBlock(dx, dy, dz);
-            shadeCorner03 = cache.getShadeBrightness(b03, world, dx, dy, dz);
-            lightCorner03 = cache.getBrightness(b03, world, dx, dy, dz);
-        }
-        // corner 1-2
-        if (blocking[2] && blocking[1]) {
-            shadeCorner12 = shade[0]; lightCorner12 = light[0];
-        } else {
-            int dx = baseX + info.corners[1].getStepX() + info.corners[2].getStepX();
-            int dy = baseY + info.corners[1].getStepY() + info.corners[2].getStepY();
-            int dz = baseZ + info.corners[1].getStepZ() + info.corners[2].getStepZ();
-            Block b12 = world.getBlock(dx, dy, dz);
-            shadeCorner12 = cache.getShadeBrightness(b12, world, dx, dy, dz);
-            lightCorner12 = cache.getBrightness(b12, world, dx, dy, dz);
-        }
-        // corner 1-3
-        if (blocking[3] && blocking[1]) {
-            shadeCorner13 = shade[0]; lightCorner13 = light[0];
-        } else {
-            int dx = baseX + info.corners[1].getStepX() + info.corners[3].getStepX();
-            int dy = baseY + info.corners[1].getStepY() + info.corners[3].getStepY();
-            int dz = baseZ + info.corners[1].getStepZ() + info.corners[3].getStepZ();
-            Block b13 = world.getBlock(dx, dy, dz);
-            shadeCorner13 = cache.getShadeBrightness(b13, world, dx, dy, dz);
-            lightCorner13 = cache.getBrightness(b13, world, dx, dy, dz);
-        }
+
+        float shadeCorner02 = shadeCorner[0], shadeCorner03 = shadeCorner[1];
+        float shadeCorner12 = shadeCorner[2], shadeCorner13 = shadeCorner[3];
+        int lightCorner02 = lightCorner[0], lightCorner03 = lightCorner[1];
+        int lightCorner12 = lightCorner[2], lightCorner13 = lightCorner[3];
 
         // --- Center brightness ---
         int lightCenter = cache.getBrightness(block, world, bx, by, bz);
@@ -274,42 +254,6 @@ public final class BlockModelLighter {
             ctx.aoColorMul[remap.vert3] = clamp(ll4);
             ctx.aoBrightness[remap.vert3] = tc4;
         }
-    }
-
-    /**
-     * Flat path: computes a single brightness + directional shading.
-     *
-     * <p>Aligned with 26.1.2 {@code prepareQuadFlat}. This path is used when the quad has no AO.
-     *
-     * @param world       world
-     * @param bx, by, bz block coordinates
-     * @param block       block instance
-     * @param quad        quad to render
-     * @param cardinal    directional brightness table
-     * @param ctx         output target (brightnessOverride / shade)
-     */
-    public void prepareQuadFlat(
-            IBlockAccess world, int bx, int by, int bz,
-            Block block, BakedQuad quad,
-            CardinalLighting cardinal, RenderContext ctx) {
-
-        prepareQuadShape(world, bx, by, bz, block, quad, false);
-
-        Direction direction = quad.face;
-        int lightX = faceCubic ? bx + faceOffsetX(direction) : bx;
-        int lightY = faceCubic ? by + faceOffsetY(direction) : by;
-        int lightZ = faceCubic ? bz + faceOffsetZ(direction) : bz;
-
-        Block lightBlock = world.getBlock(lightX, lightY, lightZ);
-        ctx.brightnessOverride = cache.getBrightness(lightBlock, world, lightX, lightY, lightZ);
-
-        // shade = shadeEnabled ? cardinal.byFace : cardinal.up()
-        // 26.3+: shade_direction_override takes precedence; look up the table by the override direction (the face's actual orientation is used only for the brightness sampling position)
-        boolean useShade = quad.shadeDirectionOverride != null
-                || quad.shadeEnabled == null || quad.shadeEnabled;
-        Direction shadeFace = quad.shadeDirectionOverride != null ? quad.shadeDirectionOverride : direction;
-        float dirLight = useShade ? cardinal.byFace(shadeFace) : cardinal.up();
-        ctx.shade = dirLight;
     }
 
     // ==================== Face shape analysis ====================

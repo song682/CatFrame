@@ -107,7 +107,7 @@ public class RenderJsonItemModel implements IItemRenderer {
      * {@link #renderItem}). Client rendering is single-threaded and submission and writing share the same stack, so a
      * plain static field suffices; it is always null for non-attached rendering (GUI / dropped item / item frame, etc.).
      * <p>
-     * Lets {@code RenderPhasePolicy} sample world light at the attached entity's position (mob / other player / snow golem)
+     * Lets {@code LightPolicyExtension} sample world light at the attached entity's position (mob / other player / snow golem)
      * during attached phases (mirroring vanilla {@code RenderManager.renderEntityStatic}'s entity lightmap semantics),
      * avoiding misaligned highlighting caused by sampling light at the local player's position.
      * <p>
@@ -119,7 +119,7 @@ public class RenderJsonItemModel implements IItemRenderer {
     private static EntityLivingBase currentHolderEntity;
 
     /**
-     * Context accessor for {@code RenderPhasePolicy} to sample attached-entity light during attached phases
+     * Context accessor for {@code LightPolicyExtension} to sample attached-entity light during attached phases
      * (hand / head slot).
      *
      * @return the current attached entity; null outside attached phases or after the context has been cleared
@@ -276,7 +276,7 @@ public class RenderJsonItemModel implements IItemRenderer {
         Matrix4d preTransform = computePreTransform(type, entity, stack);
 
         // ---- Attached-entity context (hand / head slot phases) ----
-        // Isomorphic to the dropped entity: lets RenderPhasePolicy sample light at the attached entity's position
+        // Isomorphic to the dropped entity: lets LightPolicyExtension sample light at the attached entity's position
         // (mob / other player / snow golem) during the flush; always sampling light at the local player's position
         // would render attached items of distant entities with misaligned highlighting.
         EntityLivingBase holderEntity = phase.isAttachedItemPhase() ? entity : null;

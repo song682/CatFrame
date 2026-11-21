@@ -38,7 +38,8 @@ import java.util.Map;
  * {@link decok.dfcdvadstf.catframe.model.render.pipeline.QuadWriter}; command execution and batch drawing
  * are handled by {@link decok.dfcdvadstf.catframe.model.render.pipeline.FeatureRenderDispatcher}.
  * <p>
- * <b>All public method signatures remain unchanged</b>; callers do not need to be modified.
+ * Each submission entry (block world / item) exposes a single full-arity method; callers pass the
+ * complete argument list.
  */
 public final class UniformRenderPipeline {
 
@@ -48,7 +49,11 @@ public final class UniformRenderPipeline {
      // ==================== Block world rendering ====================
 
     /**
-     * Render block quads (world / destroy overlay). Builds a {@link RenderSubmit} and submits it to the command pipeline.
+     * Render block quads (world / destroy overlay) with metadata and blockstate property support.
+     * Builds a {@link RenderSubmit} and submits it to the command pipeline.
+     * <p>
+     * Display transform is held by {@link BlockStateModelPart#getDisplay()} and consumed by
+     * {@link decok.dfcdvadstf.catframe.model.render.extension.DisplayTransformExtension} in the extension chain.
      *
      * @param part        model part to render
      * @param world       world access
@@ -58,35 +63,7 @@ public final class UniformRenderPipeline {
      * @param block       block instance
      * @param rotationDeg Y-axis rotation degrees (0/90/180/270)
      * @param phase       render phase (BLOCK_WORLD / BLOCK_DESTROY)
-     */
-    public static void renderBlockQuads(BlockStateModelPart part,
-                                         IBlockAccess world, int x, int y, int z,
-                                         Block block, float rotationDeg,
-                                         RenderPhase phase) {
-        renderBlockQuads(part, world, x, y, z, block, rotationDeg, phase, 0);
-    }
-
-    /**
-     * Render block quads with metadata support (for tinting etc.). Display transform is held by
-     * {@link BlockStateModelPart#getDisplay()} and consumed by
-     * {@link decok.dfcdvadstf.catframe.model.render.extension.DisplayTransformExtension} in the extension chain.
-     *
-     * @param part     model part to render
-     * @param metadata block metadata (for tinting)
-     */
-    public static void renderBlockQuads(BlockStateModelPart part,
-                                         IBlockAccess world, int x, int y, int z,
-                                         Block block, float rotationDeg,
-                                         RenderPhase phase,
-                                         int metadata) {
-        renderBlockQuads(part, world, x, y, z, block, rotationDeg, phase, metadata, null);
-    }
-
-    /**
-     * Render block quads with metadata and blockstate property support.
-     *
-     * @param part            model part to render
-     * @param metadata       block metadata (for tinting)
+     * @param metadata    block metadata (for tinting)
      * @param blockstateProps blockstate properties constructed at match time (unmodifiable view, may be null);
      *                        carried with the submission and readable by extensions via {@code RenderContext.blockstateProps}
      */
@@ -147,16 +124,6 @@ public final class UniformRenderPipeline {
         RenderCommandBuffers.submit(s);
     }
 
-    /**
-     * Render block quads in world context (backward compatible; defaults to BLOCK_WORLD with no display).
-     */
-    public static void renderBlockQuads(BlockStateModelPart part,
-                                         IBlockAccess world, int x, int y, int z,
-                                         Block block, float rotationDeg) {
-        renderBlockQuads(part, world, x, y, z, block, rotationDeg,
-                RenderPhase.BLOCK_WORLD, 0);
-    }
-
     // ==================== Item rendering ====================
 
     /**
@@ -185,7 +152,8 @@ public final class UniformRenderPipeline {
     }
 
     /**
-     * Render item quads (GUI / hand / dropped / item frame). Builds a {@link RenderSubmit} and submits it.
+     * Render item quads (GUI / hand / dropped / item frame) with item property support.
+     * Builds a {@link RenderSubmit} and submits it.
      * <p>
      * Display transform and preTransform are baked into vertex coordinates as vector-space matrices in the
      * extension chain/pipeline, so no GL matrix snapshot is needed during batch flush.
@@ -201,31 +169,8 @@ public final class UniformRenderPipeline {
      * @param preTransform optional pre-transform matrix (inverse cancellation), applied to vertices after display transform; may be null
      * @param transformation optional item model transformation (items JSON {@code transformation} tag),
      *                       applied to vertices after display transform and before preTransform; may be null (identity)
-     */
-    public static void renderItemQuads(BlockStateModelPart part,
-                                        ItemStack stack, RenderPhase phase,
-                                        IBlockAccess world, int x, int y, int z, Block block,
-                                        @Nullable Matrix4d preTransform,
-                                        @Nullable Matrix4d transformation) {
-        renderItemQuads(part, stack, phase, world, x, y, z, block,
-                preTransform, transformation, null);
-    }
-
-    /**
-     * Backward-compatible overload without transformation — delegates to the full version (null means identity).
-     */
-    public static void renderItemQuads(BlockStateModelPart part,
-                                        ItemStack stack, RenderPhase phase,
-                                        IBlockAccess world, int x, int y, int z, Block block,
-                                        @Nullable Matrix4d preTransform) {
-        renderItemQuads(part, stack, phase, world, x, y, z, block, preTransform, null);
-    }
-
-    /**
-     * Render item quads with item property support.
-     *
-     * @param itemProps item property set (read-only lazy Map, may be null), built by the item property system;
-     *                  carried with the submission and readable by extensions via {@code RenderContext.itemProps}
+     * @param itemProps    item property set (read-only lazy Map, may be null), built by the item property system;
+     *                     carried with the submission and readable by extensions via {@code RenderContext.itemProps}
      */
     public static void renderItemQuads(BlockStateModelPart part,
                                         ItemStack stack, RenderPhase phase,
@@ -293,13 +238,5 @@ public final class UniformRenderPipeline {
                 false, blend,
                 null, itemProps);
         RenderCommandBuffers.submit(s);
-    }
-
-    /**
-     * Backward-compatible overload — delegates to the full version with no preTransform and no world context.
-     */
-    public static void renderItemQuads(BlockStateModelPart part,
-                                        ItemStack stack, RenderPhase phase) {
-        renderItemQuads(part, stack, phase, null, 0, 0, 0, null, null, null);
     }
 }

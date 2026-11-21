@@ -98,18 +98,6 @@ public final class TintRegistry {
         ITEM_PROVIDERS = copy;
     }
 
-    // ==================== Provider lookup ====================
-
-    /** Current block provider, or {@code null} when none is registered. */
-    public static IBlockTintProvider getBlockProvider(Block block) {
-        return block == null ? null : BLOCK_PROVIDERS.get(block);
-    }
-
-    /** Current item provider, or {@code null} when none is registered. */
-    public static IItemTintProvider getItemProvider(Item item) {
-        return item == null ? null : ITEM_PROVIDERS.get(item);
-    }
-
     // ==================== Query API (called by TintRenderExtension) ====================
 
     /**

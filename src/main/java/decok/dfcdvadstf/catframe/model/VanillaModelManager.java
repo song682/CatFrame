@@ -4,7 +4,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.core.async.AsyncBakePipeline;
-import decok.dfcdvadstf.catframe.model.lazy.LazySingleBlockModel;
+import decok.dfcdvadstf.catframe.model.state.block.LazySingleBlockModel;
 import decok.dfcdvadstf.catframe.model.render.RenderJsonItemModel;
 import decok.dfcdvadstf.catframe.model.render.pipeline.WorldTranslucentPasses;
 import decok.dfcdvadstf.catframe.model.render.extension.tint.TintRegistry;

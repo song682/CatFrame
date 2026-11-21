@@ -260,6 +260,7 @@ tasks.register('sourcesJar', Jar) {
     classifier 'sources'
 
     from sourceSets.main.allSource
+    exclude "assets"
     exclude "methods.bin"
     exclude "McpToSrg.csv"
 }

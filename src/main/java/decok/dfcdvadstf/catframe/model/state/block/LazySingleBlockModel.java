@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.lazy;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 import decok.dfcdvadstf.catframe.model.BakedModelCache;
 import decok.dfcdvadstf.catframe.model.ParticleIconResolver;

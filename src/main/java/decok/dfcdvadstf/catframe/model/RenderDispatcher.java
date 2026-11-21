@@ -83,19 +83,10 @@ public class RenderDispatcher {
             BlockStateModel.CollectedPart collected = stateModel.collectPartsWithProps(world, x, y, z, metadata);
             BlockStateModelPart part = collected != null ? collected.part : null;
             if (part != null && !part.isEmpty()) {
-                // Compute rotation
-                int rot = 0;
-                if (ModelRegistry.randomRotationBlocks.contains(block)) {
-                    rot = 90 * (Math.abs(x + y + z) % 4);
-                } else {
-                    Map<Integer, Integer> rotMap = ModelRegistry.registeredBlockRotations.get(block);
-                    if (rotMap != null) {
-                        Integer r = rotMap.get(metadata);
-                        if (r == null) r = rotMap.get(0);
-                        if (r != null) rot = r;
-                    }
-                }
-                return new ResolvedModel(part, rot, collected.blockstateProps);
+                // Registered models carry no runtime Y rotation: blockstate "y"/uvlock are baked
+                // into the cache key, and the former per-meta rotation / random-rotation side
+                // tables were never populated by any caller.
+                return new ResolvedModel(part, 0, collected.blockstateProps);
             }
         }
 
@@ -366,111 +357,6 @@ public class RenderDispatcher {
     public static void renderItem(Item item, int damage) {
         if (item == null) return;
         renderItem(new ItemStack(item, 1, damage));
-    }
-
-    /**
-     * Render an item's JSON model as a 3D model for in-hand rendering.
-     * Unlike {@link #renderItem(ItemStack)} which is designed for 2D GUI
-     * context, this method renders the model at the current GL origin with
-     * proper 3D centering — the caller ({@code ItemRenderer#renderItem})
-     * has already set up the hand position / rotation transforms.
-     *
-     * @param stack        item stack
-     * @param isFirstPerson true=first person, false=third person
-     */
-    public static void renderItemInHand(ItemStack stack, boolean isFirstPerson) {
-        if (stack == null) return;
-        Item item = stack.getItem();
-        if (item == null) return;
-
-        RenderPhase phase = isFirstPerson
-                ? RenderPhase.ITEM_HAND_FIRST_PERSON
-                : RenderPhase.ITEM_HAND_THIRD_PERSON;
-
-        // --- Query registered item model (block items without items/{name}.json fall back to builtin/missing) ---
-        ItemStateModel itemModel = ModelRegistry.getRegisteredItemModel(item);
-        if (itemModel != null) {
-            RenderCommandBuffers.beginScope();
-            try {
-                itemModel.render(stack, phase);
-            } finally {
-                RenderCommandBuffers.endScope();
-            }
-        }
-    }
-
-    /**
-     * Legacy interface compat — defaults to first person.
-     */
-    public static void renderItemInHand(ItemStack stack) {
-        renderItemInHand(stack, true);
-    }
-
-    /**
-     * Legacy interface compat thin wrapper.
-     */
-    public static void renderItemInHand(Item item, int damage) {
-        if (item == null) return;
-        renderItemInHand(new ItemStack(item, 1, damage), true);
-    }
-
-    /**
-     * Render dropped item (ItemStack on ground).
-     * Caller (e.g. Forge IItemRenderer ENTITY path or custom EntityItem renderer)
-     * should have set up GL matrices (entity position, bob, etc.), this method only draws the model.
-     *
-     * @param stack item stack
-     */
-    public static void renderDroppedItem(ItemStack stack) {
-        if (stack == null) return;
-        Item item = stack.getItem();
-        if (item == null) return;
-
-        RenderPhase phase = (item instanceof net.minecraft.item.ItemBlock)
-                ? RenderPhase.DROPPED_BLOCK_GROUND
-                : RenderPhase.DROPPED_ITEM_GROUND;
-
-        // --- Check registered item model ---
-        ItemStateModel itemModel = ModelRegistry.getRegisteredItemModel(item);
-        if (itemModel != null) {
-            RenderCommandBuffers.beginScope();
-            try {
-                itemModel.render(stack, phase);
-            } finally {
-                RenderCommandBuffers.endScope();
-            }
-        }
-    }
-
-    /**
-     * Render dropped block (with world context, for biome tinting etc. needing position).
-     *
-     * @param stack item stack
-     * @param world world
-     * @param x     block X coordinate
-     * @param y     block Y coordinate
-     * @param z     block Z coordinate
-     * @param block block instance
-     */
-    public static void renderDroppedBlock(ItemStack stack,
-                                          IBlockAccess world, int x, int y, int z,
-                                          Block block) {
-        if (stack == null || world == null || block == null) return;
-        Item item = stack.getItem();
-        if (item == null) return;
-
-        RenderPhase phase = RenderPhase.DROPPED_BLOCK_GROUND;
-
-        // --- Check registered item model ---
-        ItemStateModel itemModel = ModelRegistry.getRegisteredItemModel(item);
-        if (itemModel != null) {
-            RenderCommandBuffers.beginScope();
-            try {
-                itemModel.render(stack, phase);
-            } finally {
-                RenderCommandBuffers.endScope();
-            }
-        }
     }
 
     /**

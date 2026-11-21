@@ -1,6 +1,7 @@
 package decok.dfcdvadstf.catframe.model;
 
 import decok.dfcdvadstf.catframe.CatFrame;
+import decok.dfcdvadstf.catframe.CatFrameConfig;
 import decok.dfcdvadstf.catframe.core.Direction;
 import decok.dfcdvadstf.catframe.model.core.AtlasPixelCache;
 import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake;
@@ -67,13 +68,13 @@ public class ItemModelGenerator {
             TextureAtlasSprite sprite = (TextureAtlasSprite) icon;
 
             // Grid/scale are driven by the UV-region content slice, not by
-        // getIconWidth(), which reports the padded storage size under
-        // anisotropic filtering.
+            // getIconWidth(), which reports the padded storage size under
+            // anisotropic filtering.
             // Grid/scale are driven by the UV-region content slice, not by
             // getIconWidth(), which reports the padded storage size under
             // anisotropic filtering.
             AtlasPixelCache.CachedSprite cached = AtlasPixelCache.getSprite(sprite.getIconName());
-            if (cached == null || cached.pixels.length < cached.width * cached.height) {
+            if ((cached == null || cached.pixels.length < cached.width * cached.height) && CatFrameConfig.shouldLogDebug()) {
                 CatFrame.logger.debug("[ItemModelGenerator] no pixel data for sprite '{}'", sprite.getIconName());
                 return quads;
             }

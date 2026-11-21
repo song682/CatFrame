@@ -75,45 +75,9 @@ public class VanillaTextureTracker {
     // upload results at Post so missing textures are reported explicitly.
     static final Set<String> registeredBlockKeys = new LinkedHashSet<>();
     static final Set<String> registeredItemKeys = new LinkedHashSet<>();
-    /**
-     * Model-driven block texture set (cross-package access entry for CatAtlasManager).
-     */
-    public static Set<String> getPendingTextures() {
-        return pendingTextures;
-    }
-
-    /**
-     * Model-driven item texture set (cross-package access entry for CatAtlasManager).
-     */
-    public static Set<String> getPendingItemTextures() {
-        return pendingItemTextures;
-    }
 
     static void collectTexturesFromBlockstate(@Nonnull BlockstateJson bs) {
-        if (bs.variants != null) {
-            for (BlockstateJson.VariantEntry entry : bs.variants.values()) {
-                if (entry.isArray()) {
-                    for (BlockstateJson.Variant v : entry.list) {
-                        collectTexturesFromModel(v.model, false);
-                    }
-                } else if (entry.single != null) {
-                    collectTexturesFromModel(entry.single.model, false);
-                }
-            }
-        }
-        if (bs.multipart != null) {
-            for (BlockstateJson.MultipartCase mpc : bs.multipart) {
-                if (mpc.apply != null) {
-                    if (mpc.apply.isArray()) {
-                        for (BlockstateJson.Variant v : mpc.apply.list) {
-                            collectTexturesFromModel(v.model, false);
-                        }
-                    } else if (mpc.apply.single != null) {
-                        collectTexturesFromModel(mpc.apply.single.model, false);
-                    }
-                }
-            }
-        }
+        bs.forEachModelPath(modelPath -> collectTexturesFromModel(modelPath, false));
     }
 
     /**
@@ -232,47 +196,20 @@ public class VanillaTextureTracker {
         textureIcons.clear();
         AtlasPixelCache.clear(); // Clear previous cycle's pixel readback cache on resource reload
 
-        int blockCollected = 0, blockMissed = 0;
-        java.util.List<IIcon> blockIcons = new java.util.ArrayList<>();
         // Block atlas icons
-        for (String texturePath : pendingTextures) {
-            String iconName = toVanillaKey(texturePath, false);
-            if (iconName != null) {
-                IIcon icon = map.getAtlasSprite(iconName);
-                if (icon != null) {
-                    textureIcons.put(texturePath, icon);
-                    blockIcons.add(icon);
-                    blockCollected++;
-                } else {
-                    blockMissed++;
-                    CatFrame.logger.warn("[VTT-diag] block IIcon miss: texturePath='{}' → iconName='{}'", texturePath, iconName);
-                }
-            }
-        }
+        CollectResult blockRes = resolveIcons(map, pendingTextures, false, true);
+        java.util.List<IIcon> blockIcons = blockRes.icons;
         // Item atlas icons
-        int itemCollected = 0, itemMissed = 0;
-        java.util.List<IIcon> itemIcons = new java.util.ArrayList<>();
         net.minecraft.client.renderer.texture.TextureMap itemMap =
                 (net.minecraft.client.renderer.texture.TextureMap) Minecraft.getMinecraft().getTextureManager()
                         .getTexture(TextureMap.locationItemsTexture);
-        if (itemMap != null) {
-            for (String texturePath : pendingItemTextures) {
-                String iconName = toVanillaKey(texturePath, true);
-                if (iconName != null) {
-                    IIcon icon = itemMap.getAtlasSprite(iconName);
-                    if (icon != null) {
-                        textureIcons.put(texturePath, icon);
-                        itemIcons.add(icon);
-                        itemCollected++;
-                    } else {
-                        itemMissed++;
-                    }
-                }
-            }
-        }
+        CollectResult itemRes = itemMap != null
+                ? resolveIcons(itemMap, pendingItemTextures, true, true)
+                : new CollectResult(java.util.Collections.<IIcon>emptyList(), 0, 0);
+        java.util.List<IIcon> itemIcons = itemRes.icons;
         CatFrame.logger.info("[VTT-diag] onStitchPost: pendingBlk={} pendingItm={} | collected blk={} miss={} itm={} miss={} | textureIcons.size={}",
                 pendingTextures.size(), pendingItemTextures.size(),
-                blockCollected, blockMissed, itemCollected, itemMissed,
+                blockRes.collected, blockRes.missed, itemRes.collected, itemRes.missed,
                 textureIcons.size());
 
         // [Hot Update rollback] Diagnostic compensation: registered keys vs upload results (blocks atlas)
@@ -320,17 +257,8 @@ public class VanillaTextureTracker {
             return;
         }
         // Update item texture IIcon refs (item atlas is fully stitched at this point)
-        java.util.List<IIcon> itemIcons = new java.util.ArrayList<>();
-        for (String texturePath : pendingItemTextures) {
-            String iconName = toVanillaKey(texturePath, true);
-            if (iconName != null) {
-                IIcon icon = itemMap.getAtlasSprite(iconName);
-                if (icon != null) {
-                    textureIcons.put(texturePath, icon);
-                    itemIcons.add(icon);
-                }
-            }
-        }
+        CollectResult itemRes = resolveIcons(itemMap, pendingItemTextures, true, false);
+        java.util.List<IIcon> itemIcons = itemRes.icons;
         // [Hot Update rollback] Diagnostic compensation: registered keys vs upload results (items atlas)
         verifyUploaded(itemMap, registeredItemKeys, "items");
         // [Render three-domain architecture] CatAtlas custom stitching retired; no custom sprites to republish.
@@ -345,5 +273,54 @@ public class VanillaTextureTracker {
         VanillaModelManager.Baking.registerItemModels();
         // After item atlas ready, parallel pre-bake again and block until done (ensures item models ready on return, zero on-demand baking)
         AsyncBakePipeline.triggerBakeBlocking(textureIcons);
+    }
+
+    /** Result of one pending-texture resolution pass (icons plus counters). */
+    private static final class CollectResult {
+        final java.util.List<IIcon> icons;
+        final int collected;
+        final int missed;
+
+        CollectResult(java.util.List<IIcon> icons, int collected, int missed) {
+            this.icons = icons;
+            this.collected = collected;
+            this.missed = missed;
+        }
+    }
+
+    /**
+     * Resolve pending texture paths against a stitched atlas and publish the refs
+     * into {@link #textureIcons}.
+     * <p>
+     * Shared by both Post-stage passes: the block-atlas pass and the item-atlas pass
+     * run the same lookup, only the atlas, the key form and the verbosity differ.
+     *
+     * @param source   atlas whose stitched sprites are looked up
+     * @param paths    texture paths collected during the Pre stage
+     * @param asItem   true → item atlas key form, false → block atlas key form
+     * @param diagnose log one warning per unresolved path
+     * @return resolved icons and their collected/missed counts
+     */
+    private static CollectResult resolveIcons(TextureMap source, Set<String> paths,
+                                             boolean asItem, boolean diagnose) {
+        java.util.List<IIcon> icons = new java.util.ArrayList<>();
+        int collected = 0, missed = 0;
+        for (String texturePath : paths) {
+            String iconName = toVanillaKey(texturePath, asItem);
+            if (iconName == null) continue;
+            IIcon icon = source.getAtlasSprite(iconName);
+            if (icon != null) {
+                textureIcons.put(texturePath, icon);
+                icons.add(icon);
+                collected++;
+            } else {
+                missed++;
+                if (diagnose) {
+                    CatFrame.logger.warn("[VTT-diag] {} IIcon miss: texturePath='{}' → iconName='{}'",
+                            asItem ? "item" : "block", texturePath, iconName);
+                }
+            }
+        }
+        return new CollectResult(icons, collected, missed);
     }
 }

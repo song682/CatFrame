@@ -26,9 +26,7 @@ import java.util.*;
  */
 public class NamespaceLoadTask {
 
-    private static final Gson BLOCKSTATE_GSON = BlockstateJson.createGson();
     private static final Gson GSON = new Gson();
-    private static final Gson ITEM_STATE_GSON = ItemStateNode.createGson();
 
     /**
      * Executes the data load for a single namespace.
@@ -161,20 +159,13 @@ public class NamespaceLoadTask {
 
     private static BlockstateJson loadSingleBlockstate(String namespace, String blockName,
                                                         Set<String> blockTextures) {
-        String path = "/assets/" + namespace + "/blockstates/" + blockName + ".json";
-        try (InputStream stream = NamespaceLoadTask.class.getResourceAsStream(path)) {
-            if (stream == null) return null;
-            InputStreamReader reader = new InputStreamReader(stream);
-            BlockstateJson bs = BLOCKSTATE_GSON.fromJson(reader, BlockstateJson.class);
-            if (bs != null) {
-                collectTexturesFromBlockstate(bs, blockTextures);
-                CatFrame.logger.debug("Loaded blockstate: {}/{}", namespace, blockName);
-            }
-            return bs;
-        } catch (Exception e) {
-            CatFrame.logger.error("Error loading blockstate {}/{}: {}", namespace, blockName, e.getMessage());
-            return null;
+        // Reuse the shared (stateless) file access layer; textures go to the task-local set
+        // so this class never writes the global pending collections.
+        BlockstateJson bs = ModelManagerDataLoader.readBlockstate(namespace, blockName);
+        if (bs != null) {
+            collectTexturesFromBlockstate(bs, blockTextures);
         }
+        return bs;
     }
 
     /**
@@ -287,30 +278,7 @@ public class NamespaceLoadTask {
     // ==================== Texture collection (local version, writes local collections) ====================
 
     private static void collectTexturesFromBlockstate(BlockstateJson bs, Set<String> textures) {
-        if (bs.variants != null) {
-            for (BlockstateJson.VariantEntry entry : bs.variants.values()) {
-                if (entry.isArray()) {
-                    for (BlockstateJson.Variant v : entry.list) {
-                        collectTexturesFromModel(v.model, false, textures);
-                    }
-                } else if (entry.single != null) {
-                    collectTexturesFromModel(entry.single.model, false, textures);
-                }
-            }
-        }
-        if (bs.multipart != null) {
-            for (BlockstateJson.MultipartCase mpc : bs.multipart) {
-                if (mpc.apply != null) {
-                    if (mpc.apply.isArray()) {
-                        for (BlockstateJson.Variant v : mpc.apply.list) {
-                            collectTexturesFromModel(v.model, false, textures);
-                        }
-                    } else if (mpc.apply.single != null) {
-                        collectTexturesFromModel(mpc.apply.single.model, false, textures);
-                    }
-                }
-            }
-        }
+        bs.forEachModelPath(modelPath -> collectTexturesFromModel(modelPath, false, textures));
     }
 
     private static void collectTexturesFromModel(String modelPath, boolean isItemModel, Set<String> textures) {

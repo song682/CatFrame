@@ -621,13 +621,6 @@ public class ModelResolver {
     }
 
     /**
-     * Returns a snapshot of the dependency graph, used by topological sorting to determine bake order.
-     */
-    public static Map<String, Set<String>> getDependencyGraph() {
-        return Collections.unmodifiableMap(dependencyGraph);
-    }
-
-    /**
      * Topological sort: returns model paths ordered by dependency.
      * Models with no dependencies (leaf nodes) are baked first, then the models that depend on them.
      * <p>

@@ -7,7 +7,6 @@ import decok.dfcdvadstf.catframe.core.component.DataComponents;
 import decok.dfcdvadstf.catframe.model.render.RenderJsonItemModel;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import net.minecraft.block.Block;
@@ -21,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Model registration API extracted from {@link VanillaModelManager}.
  * <p>
- * Responsible for registering BlockStateModels, ItemModels, rotations, and
+ * Responsible for registering BlockStateModels and ItemModels, and
  * providing the public API for looking up registered models.
  * <p>
  * Item-context rendering (hand / GUI / dropped) is driven exclusively
@@ -43,86 +42,17 @@ public class ModelRegistry {
     private static final ItemStateModel MISSING_MODEL = new ItemStateModel("builtin/missing");
 
     public static final Map<Block, BlockStateModel> registeredBlockModels = new ConcurrentHashMap<>();
-    public static final Map<Block, Map<Integer, Integer>> registeredBlockRotations = new ConcurrentHashMap<>();
     public static final Map<Item, ItemStateModel> registeredItemModels = new ConcurrentHashMap<>();
     public static final Set<Item> persistentItemModels = ConcurrentHashMap.newKeySet();
     /** items with {@code oversized_in_gui=true} — GUI models may overflow slot (goes through PiP channel, no clip/clamp). */
     public static final Set<Item> oversizedItems = ConcurrentHashMap.newKeySet();
-    static final Set<Block> randomRotationBlocks = ConcurrentHashMap.newKeySet();
-    static final Set<Block> autoOverlayBlocks = ConcurrentHashMap.newKeySet();
     static final Map<Block, BlockStateDefinition<?>> blockStateDefinitions = new ConcurrentHashMap<>();
 
     /**
-     * Public API: bake a model path into a BlockStateModelPart (with cache).
-     * Used by StateProviderBlockModel and MultipartBlockModel for on-demand baking.
-     * Via {@link BakedModelCache} lazy bake, thread-safe.
-     */
-    public static BlockStateModelPart bakeModelPart(String modelPath) {
-            return bakeModelPart(modelPath, 0);
-        }
-
-        /**
-         * Public API: bake a model path into a BlockStateModelPart with Y rotation.
-         */
-        public static BlockStateModelPart bakeModelPart(String modelPath, float rotationY) {
-            return bakeModelPart(modelPath, 0, rotationY);
-        }
-
-/**
-     * Public API: bake a model path into a BlockStateModelPart with X and Y rotation.
-     * [W3] Supports x rotation field in blockstate.
-     * Via {@link BakedModelCache} lazy bake, thread-safe.
-     */
-        public static BlockStateModelPart bakeModelPart(String modelPath, float rotationX, float rotationY) {
-            String cacheKey = BakedModelCache.buildKey(modelPath, rotationX, rotationY);
-            BlockStateModelPart part = BakedModelCache.INSTANCE.get(cacheKey);
-            return part != null ? part : BlockStateModelPart.empty();
-        }
-
-/**
-     * Public API: bake a model path into a BlockStateModelPart with X, Y and Z rotation.
-     * Via {@link BakedModelCache} lazy bake, thread-safe.
-     */
-        public static BlockStateModelPart bakeModelPart(String modelPath, float rotationX, float rotationY, float rotationZ) {
-            String cacheKey = BakedModelCache.buildKey(modelPath, rotationX, rotationY, rotationZ);
-            BlockStateModelPart part = BakedModelCache.INSTANCE.get(cacheKey);
-            return part != null ? part : BlockStateModelPart.empty();
-        }
-
-        /**
          * Register a BlockStateModel for a block. Overrides any previously registered model.
          */
         public static void registerBlockModel(Block block, BlockStateModel model) {
             registeredBlockModels.put(block, model);
-        }
-
-        /**
-         * Get the registered BlockStateModel for a block, or null if not registered.
-         */
-        public static BlockStateModel getBlockModel(Block block) {
-            return registeredBlockModels.get(block);
-        }
-
-        /**
-         * Register a rotation for a block/metadata combination.
-         */
-        public static void registerBlockRotation(Block block, int metadata, int rotationDeg) {
-            registeredBlockRotations.computeIfAbsent(block, k -> new ConcurrentHashMap<>())
-                    .put(metadata, rotationDeg);
-        }
-
-        /**
-         * Mark a block as using random Y rotation based on position.
-         */
-        public static void markRandomRotation(Block block) {
-            randomRotationBlocks.add(block);
-        }
-
-        /**
-         * Mark a block as using auto-overlay (metadata-indexed model list).
-         */
-        public static void markAutoOverlay(Block block) {
-            autoOverlayBlocks.add(block);
         }
 
         /**
@@ -142,7 +72,7 @@ public class ModelRegistry {
             }
         }
 
-/**
+    /**
      * Get the item model for rendering — never returns {@code null}.
      * <p>
      * Returns the explicitly registered model (from {@code items/{name}.json},
@@ -160,7 +90,7 @@ public class ModelRegistry {
             return model != null ? model : MISSING_MODEL;
         }
 
-/**
+    /**
      * Read item's {@code ITEM_MODEL} component override value (per-item default prototype).
      * <p>
      * Mirrors vanilla {@code DataComponents.ITEM_MODEL}: value is a model mapping ID
@@ -173,7 +103,7 @@ public class ModelRegistry {
             return DataComponents.getDefaults(item).get(DataComponents.ITEM_MODEL);
         }
 
-/**
+    /**
      * Resolve item's {@code ITEM_MODEL} component override into a renderable item model.
      * <p>
      * Looks up {@code ns:path} in {@link ModelManagerDataLoader#loadedItemStates} for

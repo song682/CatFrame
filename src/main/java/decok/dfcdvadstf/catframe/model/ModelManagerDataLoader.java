@@ -609,16 +609,34 @@ public class ModelManagerDataLoader {
     }
 
     /**
-     * Load a single blockstate JSON file.
+     * Load a single blockstate JSON file and route the models it references into the
+     * global pending texture sets.
+     * <p>
+     * Main-thread entry point; the concurrent {@link NamespaceLoadTask} uses
+     * {@link #readBlockstate(String, String)} and collects into local sets instead.
      */
     public static BlockstateJson loadSingleBlockstate(String namespace, String blockName) {
+        BlockstateJson bs = readBlockstate(namespace, blockName);
+        if (bs != null) {
+            VanillaTextureTracker.collectTexturesFromBlockstate(bs);
+        }
+        return bs;
+    }
+
+    /**
+     * Read and parse a single blockstate JSON file, writing no shared state.
+     * <p>
+     * Shared file-access layer for both loading paths; callers decide where the
+     * referenced model textures go (global pending sets or a task-local collection).
+     */
+    @Nullable
+    public static BlockstateJson readBlockstate(String namespace, String blockName) {
         String path = "/assets/" + namespace + "/blockstates/" + blockName + ".json";
         try (InputStream stream = ModelManagerDataLoader.class.getResourceAsStream(path)) {
             if (stream == null) return null;
             InputStreamReader reader = new InputStreamReader(stream);
             BlockstateJson bs = blockstateGson.fromJson(reader, BlockstateJson.class);
             if (bs != null) {
-                VanillaTextureTracker.collectTexturesFromBlockstate(bs);
                 CatFrame.logger.debug("Loaded blockstate: {}/{}", namespace, blockName);
             }
             return bs;

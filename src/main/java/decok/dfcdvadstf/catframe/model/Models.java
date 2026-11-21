@@ -3,15 +3,13 @@ package decok.dfcdvadstf.catframe.model;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
+import decok.dfcdvadstf.catframe.CatFrameConfig;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.BlockStateInheritance;
 import decok.dfcdvadstf.catframe.model.state.IMetadataBlockstateRedirect;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
-import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
-import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import net.minecraft.block.Block;
-import net.minecraft.item.Item;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,7 +17,7 @@ import java.util.Map;
 /**
  * Unified block/item model registration facade (chainable API).
  * <p>
- * Centralizes the registration of "typed state definitions → resident block models + item decision trees",
+ * Centralizes the registration of "typed state definitions → resident block models",
  * replacing scattered {@code registerBlockstateRedirect} calls and manual model class instantiation.
  *
  * <h3>Usage</h3>
@@ -27,7 +25,6 @@ import java.util.Map;
  * <pre>{@code
  * Models.register(Blocks.wool)
  *     .states(StateDefinitions colorDef)   // typed resident table
- *     .itemFromBlockstate()                // export item damage decision tree from 16 static states
  *     .register();
  *
  * Models.register(Blocks.glass_pane)
@@ -35,7 +32,6 @@ import java.util.Map;
  *     .connectionMultipart()               // per-face merged baking
  *     .register();
  * }</pre>
- *
  * <h3>Timing</h3>
  * {@link #register(Block)} only registers declarative {@link ModelSpec}s; actual blockstate JSON
  * materialization is deferred to {@link #materialize()} (invoked by
@@ -104,30 +100,6 @@ public final class Models {
             return this;
         }
 
-        /** Override isFullModel (default true; multipart decorative pieces can set to false). */
-        public Spec fullModel(boolean fullModel) {
-            spec.fullModel = fullModel;
-            return this;
-        }
-
-        /** Register a fixed Y rotation (degrees) for a given meta. */
-        public Spec rotation(int meta, int degrees) {
-            ModelRegistry.registerBlockRotation(spec.block, meta, degrees);
-            return this;
-        }
-
-        /** Mark this block as using position-based random Y rotation. */
-        public Spec randomRotation() {
-            ModelRegistry.markRandomRotation(spec.block);
-            return this;
-        }
-
-        /** Export item {@code damage} decision tree from 16 static blockstate states. */
-        public Spec itemFromBlockstate() {
-            spec.itemFromBlockstate = true;
-            return this;
-        }
-
         /** Complete registration: store in {@link #SPECS} and register typed state definition. */
         public void register() {
             // Auto inheritance: when no explicit typed def is set, merge base fragments
@@ -176,12 +148,10 @@ public final class Models {
     }
 
     /**
-     * Materialize all registered specs into resident block models and item decision trees.
+     * Materialize all registered specs into resident block models.
      * <p>
      * Called after blockstate JSON loading completes ({@code registerAllModels}).
-     * Registered model blocks are overridden with resident models; blocks with
-     * {@code itemFromBlockstate} export item decision trees and are marked persistent,
-     * taking priority over {@code items/{name}.json} convention matching.
+     * Registered model blocks are overridden with resident models.
      *
      * @return number of successfully materialized block models
      */
@@ -221,18 +191,8 @@ public final class Models {
             ResidentStateModel model = spec.buildBlockModel(bs);
             ModelRegistry.registerBlockModel(block, model);
             count++;
-
-            // Item decision tree (optional)
-            if (spec.itemFromBlockstate) {
-                ItemStateNode node = spec.buildItemNode(bs);
-                Item item = Item.getItemFromBlock(block);
-                if (node != null && item != null) {
-                    ModelRegistry.registeredItemModels.put(item, new ItemStateModel(node));
-                    ModelRegistry.persistentItemModels.add(item);
-                }
-            }
         }
-        if (count > 0) {
+        if (count > 0 && CatFrameConfig.shouldLogDebug()) {
             CatFrame.logger.info("Models: materialized {} resident block models", count);
         }
         return count;

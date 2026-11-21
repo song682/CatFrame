@@ -4,8 +4,6 @@ import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.BakedModelCache;
 import decok.dfcdvadstf.catframe.model.VanillaModelManager;
 import decok.dfcdvadstf.catframe.model.VanillaTextureTracker;
-import decok.dfcdvadstf.catframe.model.core.ModelJson;
-import decok.dfcdvadstf.catframe.model.core.ModelResolver;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import net.minecraft.util.IIcon;
 
@@ -32,7 +30,7 @@ public class BakingCore {
      */
     @Nullable
     public static BlockStateModelPart bake(String modelPath, float rotX, float rotY) {
-        return bake(modelPath, rotX, rotY, 0);
+        return bake(modelPath, rotX, rotY, 0, false, VanillaTextureTracker.textureIcons);
     }
 
     /**
@@ -41,7 +39,7 @@ public class BakingCore {
     @Nullable
     public static BlockStateModelPart bake(String modelPath, float rotX, float rotY,
                                             @Nullable Map<String, IIcon> iconMap) {
-        return bake(modelPath, rotX, rotY, 0, iconMap);
+        return bake(modelPath, rotX, rotY, 0, false, iconMap);
     }
 
     /**
@@ -58,7 +56,7 @@ public class BakingCore {
      */
     @Nullable
     public static BlockStateModelPart bake(String modelPath, float rotX, float rotY, float rotZ) {
-        return bake(modelPath, rotX, rotY, rotZ, VanillaTextureTracker.textureIcons);
+        return bake(modelPath, rotX, rotY, rotZ, false, VanillaTextureTracker.textureIcons);
     }
 
     /**
@@ -77,26 +75,16 @@ public class BakingCore {
     @Nullable
     public static BlockStateModelPart bake(String modelPath, float rotX, float rotY, float rotZ,
                                             @Nullable Map<String, IIcon> iconMap) {
-        if (modelPath == null) return null;
-
-        // 1. Resolve the JSON (ModelResolver caches internally; thread safety is guaranteed by ConcurrentHashMap)
-        ModelJson resolved = ModelResolver.resolve(modelPath);
-        if (resolved == null) {
-            CatFrame.logger.warn("[BakingCore] ModelResolver.resolve('{}') returned null", modelPath);
-            return null;
-        }
-
-        // 2. Delegate the actual baking to ModelBaker (passing iconMap rather than reading the global static one)
-        BlockStateModelPart part = ModelBaker.bake(resolved, rotX, rotY, rotZ, modelPath, iconMap);
-        if (part == null) {
-            CatFrame.logger.debug("[BakingCore] bake returned null for '{}' @ {}@{}@{}", modelPath, rotX, rotY, rotZ);
-        }
-        return part;
+        return bake(modelPath, rotX, rotY, rotZ, false, iconMap);
     }
 
     /**
      * Bakes a single model into a {@link BlockStateModelPart} with an explicitly specified iconMap
      * and blockstate UV-lock.
+     * <p>
+     * This is the single full implementation; the shorter overloads only fill in the defaults
+     * (no uvlock / current stitch iconMap) and forward here. The path → JSON resolution itself
+     * lives in {@link ModelBaker}, so this class only adds the failure logging.
      * <p>
      * When {@code uvlock} is true and a non-zero rotation is applied, the texture stays locked to the
      * world axes (geometry rotates but the UV does not follow). This must be part of the bake cache
@@ -113,15 +101,7 @@ public class BakingCore {
     @Nullable
     public static BlockStateModelPart bake(String modelPath, float rotX, float rotY, float rotZ, boolean uvlock,
                                             @Nullable Map<String, IIcon> iconMap) {
-        if (modelPath == null) return null;
-
-        ModelJson resolved = ModelResolver.resolve(modelPath);
-        if (resolved == null) {
-            CatFrame.logger.warn("[BakingCore] ModelResolver.resolve('{}') returned null", modelPath);
-            return null;
-        }
-
-        BlockStateModelPart part = ModelBaker.bake(resolved, rotX, rotY, rotZ, modelPath, iconMap, uvlock);
+        BlockStateModelPart part = ModelBaker.bake(modelPath, rotX, rotY, rotZ, uvlock, iconMap);
         if (part == null) {
             CatFrame.logger.debug("[BakingCore] bake returned null for '{}' @ {}@{}@{} uvlock={}",
                     modelPath, rotX, rotY, rotZ, uvlock);

@@ -131,7 +131,6 @@ public class VanillaModelManager {
         public static void registerAllModels() {
             // Clear the registry (keeping persistent entries)
             ModelRegistry.registeredBlockModels.clear();
-            ModelRegistry.registeredBlockRotations.clear();
             // force_translucent world-pass marks are derived from baked parts; drop them together
             // with the models that produced them (stale hijacks must not survive a pack reload)
             WorldTranslucentPasses.clear();
@@ -141,7 +140,7 @@ public class VanillaModelManager {
             // clear to avoid stale entries surviving re-registration (e.g. after pack removal)
             ModelRegistry.oversizedItems.clear();
 
-            // Step 0: materialize the declarative Models spec (typed resident table + itemFromBlockstate)
+            // Step 0: materialize the declarative Models spec (typed resident table)
             Models.materialize();
 
             // Step 2: process blockstates — register lazy BlockStateModel
@@ -208,28 +207,7 @@ public class VanillaModelManager {
             // Step 4: register item models
 
             // 4a: items/ ItemState decision tree (highest priority — includes ItemBlock)
-            for (Map.Entry<String, Map<String, ItemStateNode>> nsEntry :
-                    new ArrayList<>(ModelManagerDataLoader.loadedItemStates.entrySet())) {
-                String namespace = nsEntry.getKey();
-                for (Map.Entry<String, ItemStateNode> itemEntry : nsEntry.getValue().entrySet()) {
-                    String itemName = itemEntry.getKey();
-                    Item item = Utilities.findItem(namespace, itemName);
-                    if (item == null) continue;
-                    if (ModelRegistry.registeredItemModels.containsKey(item)) continue;
-
-                    ItemStateModel ism = new ItemStateModel(itemEntry.getValue());
-                    ModelRegistry.registeredItemModels.put(item, ism);
-                    // Bridge: if the tree declares tints, register into the render-side TintRegistry
-                    if (ism.hasAnyTint()) {
-                        TintRegistry.registerItemTint(item, new ItemStateTintBridge(ism));
-                    }
-                    Set<String> nsOversized = ModelManagerDataLoader.loadedOversizedItems.get(namespace);
-                    if (nsOversized != null && nsOversized.contains(itemName)) {
-                        ModelRegistry.oversizedItems.add(item);
-                    }
-                    CatFrame.logger.debug("[VMM] Registered ItemState: {}:{}", namespace, itemName);
-                }
-            }
+            registerItemStateTrees(false);
 
             // 4b: items in model_mappings (skip those already registered by ItemState; dual legacy / state mapping semantics)
             for (Map.Entry<String, ModelMappings> entry :
@@ -240,20 +218,7 @@ public class VanillaModelManager {
             // 4c: IItemStateProvider (Tier 3 interface discovery — code-delivered decision trees)
             // Tier 3 interface discovery: only items that deliver a code-built tree are bound;
             // items without a tree rely on their items/{name}.json (4a) or stay on vanilla path.
-            for (Map.Entry<Item, IItemStateProvider> entry : ModelManagerDataLoader.interfaceItemStates.entrySet()) {
-                Item item = entry.getKey();
-                if (ModelRegistry.registeredItemModels.containsKey(item)) continue;
-
-                ItemStateNode root = entry.getValue().getItemStateRoot();
-                if (root == null) continue;
-
-                String registryName = Item.itemRegistry.getNameForObject(item);
-                if (registryName == null) continue;
-
-                ModelRegistry.registeredItemModels.put(item, new ItemStateModel(root));
-                ModelRegistry.persistentItemModels.add(item);
-                CatFrame.logger.debug("[VMM] Registered IItemState: {}", registryName);
-            }
+            registerInterfaceItemStates(false);
 
             // 4d: ITEM_MODEL component override (highest priority — mirrors the vanilla item_model component)
             applyItemModelOverrides(false);
@@ -295,24 +260,7 @@ public class VanillaModelManager {
             ModelRegistry.oversizedItems.clear();
 
             // Re-register ItemState decision trees (highest priority)
-            for (Map.Entry<String, Map<String, ItemStateNode>> nsEntry :
-                    ModelManagerDataLoader.loadedItemStates.entrySet()) {
-                String namespace = nsEntry.getKey();
-                for (Map.Entry<String, ItemStateNode> itemEntry : nsEntry.getValue().entrySet()) {
-                    Item item = Utilities.findItem(namespace, itemEntry.getKey());
-                    if (item == null) continue;
-                    ItemStateModel ism = new ItemStateModel(itemEntry.getValue());
-                    ModelRegistry.registeredItemModels.put(item, ism);
-                    // Bridge: re-register the tint bridge on incremental rebuild (points to the new instance)
-                    if (ism.hasAnyTint()) {
-                        TintRegistry.registerItemTint(item, new ItemStateTintBridge(ism));
-                    }
-                    Set<String> nsOversized = ModelManagerDataLoader.loadedOversizedItems.get(namespace);
-                    if (nsOversized != null && nsOversized.contains(itemEntry.getKey())) {
-                        ModelRegistry.oversizedItems.add(item);
-                    }
-                }
-            }
+            registerItemStateTrees(true);
 
             // Re-register model_mappings items (skip those already registered by ItemState; dual legacy / state mapping semantics)
             for (Map.Entry<String, ModelMappings> entry :
@@ -321,6 +269,67 @@ public class VanillaModelManager {
             }
 
             // Re-register interface-discovered items (code-delivered trees only; skip persistent entries)
+            registerInterfaceItemStates(true);
+
+            // ITEM_MODEL component override (highest priority — the incremental path re-asserts it too, preventing an items/ convention match from overriding it)
+            applyItemModelOverrides(true);
+
+            CatFrame.logger.info("VanillaModelManager: Re-registered {} item models (incremental, lazy)",
+                    ModelRegistry.registeredItemModels.size());
+        }
+
+        /**
+         * Bind {@code items/{name}.json} ItemState decision trees to their registry items,
+         * together with the tint bridge and the oversized-in-GUI flags.
+         * <p>
+         * Shared by the full rebuild ({@link #registerAllModels} step 4a) and the incremental
+         * item-atlas rebuild ({@link #registerItemModels}). The two differ because the full
+         * rebuild runs on a registry that still holds persistent entries (an already bound item
+         * must keep its model and each bind is worth logging), while the incremental rebuild has
+         * just dropped every non-persistent binding and re-reads the loaded trees from scratch.
+         *
+         * @param incremental true → rebind unconditionally without per-item logging;
+         *                    false → skip already registered items and log each bind
+         */
+        private static void registerItemStateTrees(boolean incremental) {
+            for (Map.Entry<String, Map<String, ItemStateNode>> nsEntry :
+                    new ArrayList<>(ModelManagerDataLoader.loadedItemStates.entrySet())) {
+                String namespace = nsEntry.getKey();
+                for (Map.Entry<String, ItemStateNode> itemEntry : nsEntry.getValue().entrySet()) {
+                    String itemName = itemEntry.getKey();
+                    Item item = Utilities.findItem(namespace, itemName);
+                    if (item == null) continue;
+                    if (!incremental && ModelRegistry.registeredItemModels.containsKey(item)) continue;
+
+                    ItemStateModel ism = new ItemStateModel(itemEntry.getValue());
+                    ModelRegistry.registeredItemModels.put(item, ism);
+                    // Bridge: if the tree declares tints, register into the render-side TintRegistry
+                    // (re-registered on incremental rebuild so it points to the new instance)
+                    if (ism.hasAnyTint()) {
+                        TintRegistry.registerItemTint(item, new ItemStateTintBridge(ism));
+                    }
+                    Set<String> nsOversized = ModelManagerDataLoader.loadedOversizedItems.get(namespace);
+                    if (nsOversized != null && nsOversized.contains(itemName)) {
+                        ModelRegistry.oversizedItems.add(item);
+                    }
+                    if (!incremental) {
+                        CatFrame.logger.debug("[VMM] Registered ItemState: {}:{}", namespace, itemName);
+                    }
+                }
+            }
+        }
+
+        /**
+         * Bind code-delivered {@link IItemStateProvider} trees (Tier 3 interface discovery).
+         * <p>
+         * Shared by the full rebuild (step 4c) and the incremental rebuild. The incremental
+         * path additionally registers the Forge item renderer per bound item, because the bulk
+         * renderer pass at the end of {@link #registerAllModels} does not run there.
+         *
+         * @param incremental true → atlas-rebuild path (bind Forge renderer, no per-item log);
+         *                    false → first full registration (verbose log)
+         */
+        private static void registerInterfaceItemStates(boolean incremental) {
             for (Map.Entry<Item, IItemStateProvider> entry : ModelManagerDataLoader.interfaceItemStates.entrySet()) {
                 Item item = entry.getKey();
                 if (ModelRegistry.registeredItemModels.containsKey(item)) continue;
@@ -333,14 +342,12 @@ public class VanillaModelManager {
 
                 ModelRegistry.registeredItemModels.put(item, new ItemStateModel(root));
                 ModelRegistry.persistentItemModels.add(item);
-                MinecraftForgeClient.registerItemRenderer(item, RenderJsonItemModel.INSTANCE);
+                if (incremental) {
+                    MinecraftForgeClient.registerItemRenderer(item, RenderJsonItemModel.INSTANCE);
+                } else {
+                    CatFrame.logger.debug("[VMM] Registered IItemState: {}", registryName);
+                }
             }
-
-            // ITEM_MODEL component override (highest priority — the incremental path re-asserts it too, preventing an items/ convention match from overriding it)
-            applyItemModelOverrides(true);
-
-            CatFrame.logger.info("VanillaModelManager: Re-registered {} item models (incremental, lazy)",
-                    ModelRegistry.registeredItemModels.size());
         }
 
         /**

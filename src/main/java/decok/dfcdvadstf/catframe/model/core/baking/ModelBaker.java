@@ -20,7 +20,7 @@ import java.util.Map;
  * <p>
  * <h3>Responsibilities</h3>
  * <ul>
- *   <li>Provides baking entry points at three granularities (path / resolved JSON / UnbakedModel)</li>
+ *   <li>Provides baking entry points at two granularities (path / resolved JSON)</li>
  *   <li>Coordinates between {@link TextureSlots#fromModel} and {@link ModelJsonUnbakedAdapter#bake}</li>
  * </ul>
  *
@@ -38,38 +38,17 @@ public class ModelBaker {
      */
     @Nullable
     public static BlockStateModelPart bake(String modelPath) {
-        return bake(modelPath, 0, 0, 0);
+        return bake(modelPath, 0, 0, 0, false, VanillaTextureTracker.textureIcons);
     }
 
     /**
-     * Convenience overload: bake from a model path with Y-axis rotation only (uses the current stitch cycle's iconMap).
-     */
-    @Nullable
-    public static BlockStateModelPart bake(String modelPath, float rotationY) {
-        return bake(modelPath, 0, rotationY, 0);
-    }
-
-    /**
-     * Bakes a model path into a {@link BlockStateModelPart} (uses the current stitch cycle's iconMap).
+     * Bakes a model path into a {@link BlockStateModelPart} (single path-level entry point).
      * <p>
      * Full pipeline: {@code modelPath → ModelResolver.resolve() → ModelJsonUnbakedAdapter → TextureSlots → bake()}
      * <p>
-     * Note: this method does not maintain a cache. Caching is managed centrally by {@link BakedModelCache}.
-     *
-     * @param modelPath model path (e.g. {@code "block/stone"}, {@code "builtin/generated"})
-     * @param rotationX X-axis rotation angle (any angle is supported)
-     * @param rotationY Y-axis rotation angle (any angle is supported)
-     * @return the baked render part, or null on failure
-     */
-    @Nullable
-    public static BlockStateModelPart bake(String modelPath, float rotationX, float rotationY) {
-        return bake(modelPath, rotationX, rotationY, 0);
-    }
-
-    /**
-     * Bakes a model path into a {@link BlockStateModelPart} (uses the current stitch cycle's iconMap).
-     * <p>
-     * Full pipeline: {@code modelPath → ModelResolver.resolve() → ModelJsonUnbakedAdapter → TextureSlots → bake()}
+     * Follows the instantiation-closure pattern of the modern {@code MaterialBaker}: each bake uses
+     * the caller-supplied iconMap (instead of a global static field), avoiding race-condition
+     * overwrites between stitch cycles.
      * <p>
      * Note: this method does not maintain a cache. Caching is managed centrally by {@link BakedModelCache}.
      *
@@ -77,30 +56,13 @@ public class ModelBaker {
      * @param rotationX X-axis rotation angle (any angle is supported)
      * @param rotationY Y-axis rotation angle (any angle is supported)
      * @param rotationZ Z-axis rotation angle (any angle is supported)
-     * @return the baked render part, or null on failure
-     */
-    @Nullable
-    public static BlockStateModelPart bake(String modelPath, float rotationX, float rotationY, float rotationZ) {
-        return bake(modelPath, rotationX, rotationY, rotationZ, VanillaTextureTracker.textureIcons);
-    }
-
-    /**
-     * Bakes a model path into a {@link BlockStateModelPart} with an explicitly specified iconMap.
-     * <p>
-     * Follows the instantiation-closure pattern of the modern {@code MaterialBaker}: each bake uses
-     * the caller-supplied iconMap (instead of a global static field), avoiding race-condition
-     * overwrites between stitch cycles.
-     *
-     * @param modelPath model path
-     * @param rotationX X-axis rotation angle
-     * @param rotationY Y-axis rotation angle
-     * @param rotationZ Z-axis rotation angle
+     * @param uvlock    whether to lock UVs to world axes under rotation
      * @param iconMap   IIcon map for the current stitch cycle
      * @return the baked render part, or null on failure
      */
     @Nullable
     public static BlockStateModelPart bake(String modelPath, float rotationX, float rotationY, float rotationZ,
-                                            @Nullable Map<String, IIcon> iconMap) {
+                                            boolean uvlock, @Nullable Map<String, IIcon> iconMap) {
         if (modelPath == null) return null;
 
         // 1. Resolve the JSON
@@ -111,32 +73,7 @@ public class ModelBaker {
         }
 
         // 2. Delegate to the resolved overload
-        return bake(resolved, rotationX, rotationY, rotationZ, modelPath, iconMap);
-    }
-
-    /**
-     * Bakes a model path into a {@link BlockStateModelPart} with an explicitly specified iconMap
-     * and blockstate UV-lock.
-     */
-    @Nullable
-    public static BlockStateModelPart bake(String modelPath, float rotationX, float rotationY, float rotationZ,
-                                            @Nullable Map<String, IIcon> iconMap, boolean uvlock) {
-        if (modelPath == null) return null;
-
-        ModelJson resolved = ModelResolver.resolve(modelPath);
-        if (resolved == null) {
-            CatFrame.logger.warn("[ModelBaker] ModelResolver.resolve('{}') returned null", modelPath);
-            return null;
-        }
         return bake(resolved, rotationX, rotationY, rotationZ, modelPath, iconMap, uvlock);
-    }
-
-    /**
-     * Convenience overload: bake from a resolved {@link ModelJson} with no rotation.
-     */
-    @Nullable
-    public static BlockStateModelPart bake(ModelJson resolved, float rotationX, float rotationY) {
-        return bake(resolved, rotationX, rotationY, 0);
     }
 
     /**
@@ -145,20 +82,6 @@ public class ModelBaker {
     @Nullable
     public static BlockStateModelPart bake(ModelJson resolved, float rotationX, float rotationY, String modelPath) {
         return bake(resolved, rotationX, rotationY, 0, modelPath);
-    }
-
-    /**
-     * Bakes directly from a resolved {@link ModelJson} (bypassing JSON parsing and caching).
-     *
-     * @param resolved  the resolved model
-     * @param rotationX X-axis rotation angle
-     * @param rotationY Y-axis rotation angle
-     * @param rotationZ Z-axis rotation angle
-     * @return the baked render part
-     */
-    @Nullable
-    public static BlockStateModelPart bake(ModelJson resolved, float rotationX, float rotationY, float rotationZ) {
-        return bake(resolved, rotationX, rotationY, rotationZ, "adapter", VanillaTextureTracker.textureIcons);
     }
 
     /**
@@ -229,23 +152,6 @@ public class ModelBaker {
 
         // 3. Bake
         return unbaked.bake(textures, rotationX, rotationY, rotationZ, uvlock);
-    }
-
-    /**
-     * Bakes from an {@link UnbakedModel} (lowest-level entry point, suited to tests or programmatic models).
-     *
-     * @param model     the UnbakedModel instance
-     * @param textures  resolved texture slots
-     * @param rotationX X-axis rotation angle
-     * @param rotationY Y-axis rotation angle
-     * @param rotationZ Z-axis rotation angle
-     * @return the baked render part
-     */
-    @Nullable
-    public static BlockStateModelPart bake(UnbakedModel model, TextureSlots textures,
-                                            float rotationX, float rotationY, float rotationZ) {
-        if (model == null) return null;
-        return model.bake(textures, rotationX, rotationY, rotationZ);
     }
 
 }

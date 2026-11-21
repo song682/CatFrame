@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Data class for blockstate JSON files.
@@ -66,6 +67,43 @@ public class BlockstateJson {
                 .registerTypeAdapter(MultipartWhen.class, new MultipartWhenDeserializer())
                 .registerTypeAdapter(Variant.class, new VariantDeserializer())
                 .create();
+    }
+
+    /**
+     * Walk every model path declared by this blockstate, in declaration order.
+     * <p>
+     * Covers both layout styles: {@code variants} (single object or weighted array per key)
+     * and {@code multipart} ({@code apply} per case). Null model paths are skipped, so callers
+     * only receive usable references. Shared by the namespace loader, the texture tracker and
+     * the async pre-bake planner, which all need the same entry unwrapping but act on each
+     * path differently.
+     *
+     * @param modelPathConsumer invoked once per non-null model path
+     */
+    public void forEachModelPath(Consumer<String> modelPathConsumer) {
+        if (variants != null) {
+            for (VariantEntry entry : variants.values()) {
+                acceptEntryModels(entry, modelPathConsumer);
+            }
+        }
+        if (multipart != null) {
+            for (MultipartCase mpc : multipart) {
+                if (mpc.apply != null) {
+                    acceptEntryModels(mpc.apply, modelPathConsumer);
+                }
+            }
+        }
+    }
+
+    /** Deliver the single variant or every array variant of one entry. */
+    private static void acceptEntryModels(VariantEntry entry, Consumer<String> consumer) {
+        if (entry.isArray()) {
+            for (Variant v : entry.list) {
+                if (v != null && v.model != null) consumer.accept(v.model);
+            }
+        } else if (entry.single != null && entry.single.model != null) {
+            consumer.accept(entry.single.model);
+        }
     }
 
     /**

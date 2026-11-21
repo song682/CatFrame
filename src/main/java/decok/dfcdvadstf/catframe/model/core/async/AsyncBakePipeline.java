@@ -22,6 +22,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 
 /**
  * Asynchronous pre-bake pipeline, orchestrated with Guava {@link ListenableFuture}.
@@ -159,25 +160,10 @@ public class AsyncBakePipeline {
      * @param iconMap the IIcon map for the current stitch cycle
      */
     public static void triggerBakeBlocking(@Nullable final Map<String, IIcon> iconMap) {
-        // ===== 1. Collect model paths in stages =====
-        Set<String> blockPaths = collectBlockModelPaths();
-        Set<String> itemPaths = collectItemModelPaths();
-        Set<String> allPaths = new LinkedHashSet<>(blockPaths);
-        allPaths.addAll(itemPaths);
-
-        if (allPaths.isEmpty()) {
-            CatFrame.logger.info("[AsyncBake] no models to bake, skip");
-            return;
-        }
-
-        // ===== 2. Topological sort + task generation =====
-        List<String> sorted = ModelResolver.topologicalSort(allPaths);
-        List<BakeTask> tasks = generateTasks(sorted, iconMap);
-        final int totalTasks = tasks.size();
-        final long startTime = System.nanoTime();
-
-        CatFrame.logger.info("[AsyncBake] dispatching {} bake tasks for {} models",
-                totalTasks, allPaths.size());
+        // ===== 1-2. Collect model paths, topological sort, expand to rotation tasks =====
+        final Plan plan = plan(iconMap);
+        if (plan == null) return;
+        final int totalTasks = plan.tasks.size();
 
         // ===== 3. Two-level progress reporter =====
         final BakeProgressReporter progress = new BakeProgressReporter();
@@ -186,42 +172,8 @@ public class AsyncBakePipeline {
         progress.stepPhase("Searching Item Models");
         progress.beginBaking(totalTasks);
 
-        // ===== 4. Submit all bake tasks to the thread pool =====
-        List<ListenableFuture<BakeResult>> futures = new ArrayList<>(totalTasks);
-        for (final BakeTask task : tasks) {
-            ListenableFuture<BakeResult> f = RenderExecutors.get().submit(new Callable<BakeResult>() {
-                @Override
-                public BakeResult call() {
-                    String cacheKey = BakedModelCache.buildKey(task.modelPath, task.rotX, task.rotY, task.rotZ);
-                    BlockStateModelPart part;
-                    try {
-                        part = BakingCore.bake(task.modelPath, task.rotX, task.rotY, task.rotZ, task.iconMap);
-                    } catch (Throwable t) {
-                        // [FIX] Per-task isolation: a single model throwing must not fail the
-                        //     fail-fast aggregate and discard the whole round (item models would
-                        //     vanish). A failed model yields a null part; applyResults skips it
-                        //     and the render path lazily retries it.
-                        CatFrame.logger.error("[AsyncBake] bake task failed for '{}' @{}@{}@{}: {}",
-                                task.modelPath, task.rotX, task.rotY, task.rotZ, t.toString());
-                        part = null;
-                    }
-                    return new BakeResult(cacheKey, part);
-                }
-            });
-            // Completion callback → push into the reporter queue
-            Futures.addCallback(f, new FutureCallback<BakeResult>() {
-                @Override
-                public void onSuccess(BakeResult r) {
-                    progress.reportBakeComplete(task.modelPath);
-                }
-
-                @Override
-                public void onFailure(Throwable t) {
-                    progress.reportBakeComplete(task.modelPath);
-                }
-            });
-            futures.add(f);
-        }
+        // ===== 4. Submit all bake tasks to the thread pool (each completion feeds the reporter) =====
+        List<ListenableFuture<BakeResult>> futures = submitTasks(plan.tasks, progress::reportBakeComplete);
 
         // ===== 5. Main thread polls progress =====
         long deadline = System.nanoTime() + BAKE_BARRIER_TIMEOUT_SECONDS * 1_000_000_000L;
@@ -246,7 +198,7 @@ public class AsyncBakePipeline {
         ListenableFuture<List<BakeResult>> allFuture = Futures.allAsList(futures);
         try {
             List<BakeResult> results = allFuture.get(5, TimeUnit.SECONDS);
-            applyResults(results, startTime);
+            applyResults(results, plan.startTime);
             CatFrame.logger.info("[AsyncBake] barrier complete (blocking) | iconMap.size={}",
                     iconMap != null ? iconMap.size() : 0);
         } catch (TimeoutException te) {
@@ -254,7 +206,7 @@ public class AsyncBakePipeline {
             Futures.addCallback(allFuture, new FutureCallback<List<BakeResult>>() {
                 @Override
                 public void onSuccess(List<BakeResult> results) {
-                    applyResults(results, startTime);
+                    applyResults(results, plan.startTime);
                 }
 
                 @Override
@@ -276,6 +228,39 @@ public class AsyncBakePipeline {
      */
     @Nullable
     private static Dispatch dispatch(@Nullable final Map<String, IIcon> iconMap) {
+        Plan plan = plan(iconMap);
+        if (plan == null) return null;
+
+        // No per-task progress hook here: the non-blocking path has no barrier to poll.
+        List<ListenableFuture<BakeResult>> futures = submitTasks(plan.tasks, null);
+        return new Dispatch(Futures.allAsList(futures), futures, plan.tasks, plan.startTime, plan.tasks.size());
+    }
+
+    /**
+     * Planning result of one pre-bake round: the expanded rotation tasks, the number of
+     * distinct model paths they came from, and the planning timestamp (elapsed-time basis
+     * for the completion log).
+     */
+    private static final class Plan {
+        final List<BakeTask> tasks;
+        final int modelCount;
+        final long startTime;
+
+        Plan(List<BakeTask> tasks, int modelCount, long startTime) {
+            this.tasks = tasks;
+            this.modelCount = modelCount;
+            this.startTime = startTime;
+        }
+    }
+
+    /**
+     * Collect every model path, topologically sort them and expand each into the common
+     * rotation combinations. Shared by the blocking barrier and the non-blocking dispatch.
+     *
+     * @return the planned tasks, or {@code null} when there is nothing to bake
+     */
+    @Nullable
+    private static Plan plan(@Nullable Map<String, IIcon> iconMap) {
         // 1. Collect all model paths to bake
         Set<String> modelPaths = new LinkedHashSet<>(collectBlockModelPaths());
         modelPaths.addAll(collectItemModelPaths());
@@ -289,14 +274,26 @@ public class AsyncBakePipeline {
 
         // 3. Generate bake tasks (each model × common rotation combinations)
         List<BakeTask> tasks = generateTasks(sorted, iconMap);
-        final int totalTasks = tasks.size();
-        final long startTime = System.nanoTime();
 
         CatFrame.logger.info("[AsyncBake] dispatching {} bake tasks for {} models",
-                totalTasks, modelPaths.size());
+                tasks.size(), modelPaths.size());
 
-        // 4. Submit each task as a ListenableFuture (BakingCore.bake is a pure function, safe to run concurrently)
-        List<ListenableFuture<BakeResult>> futures = new ArrayList<>(totalTasks);
+        return new Plan(tasks, modelPaths.size(), System.nanoTime());
+    }
+
+    /**
+     * Submit every bake task to the shared pool as a {@link ListenableFuture}.
+     * <p>
+     * {@link BakingCore#bake} is a pure function, so the tasks are safe to run concurrently.
+     *
+     * @param tasks      planned bake tasks (topological order)
+     * @param onTaskDone invoked with the model path once a task settles (success or failure),
+     *                   used by the blocking barrier to feed its progress reporter; may be null
+     * @return the per-task futures, index-aligned with {@code tasks}
+     */
+    private static List<ListenableFuture<BakeResult>> submitTasks(List<BakeTask> tasks,
+                                                                  @Nullable final Consumer<String> onTaskDone) {
+        List<ListenableFuture<BakeResult>> futures = new ArrayList<>(tasks.size());
         for (final BakeTask task : tasks) {
             ListenableFuture<BakeResult> f = RenderExecutors.get().submit(new Callable<BakeResult>() {
                 @Override
@@ -306,8 +303,10 @@ public class AsyncBakePipeline {
                     try {
                         part = BakingCore.bake(task.modelPath, task.rotX, task.rotY, task.rotZ, task.iconMap);
                     } catch (Throwable t) {
-                        // [FIX] Per-task isolation (see blocking path): one bad model must not
-                        //     fail the fail-fast aggregate and discard the whole bake round.
+                        // [FIX] Per-task isolation: a single model throwing must not fail the
+                        //     fail-fast aggregate and discard the whole round (item models would
+                        //     vanish). A failed model yields a null part; applyResults skips it
+                        //     and the render path lazily retries it.
                         CatFrame.logger.error("[AsyncBake] bake task failed for '{}' @{}@{}@{}: {}",
                                 task.modelPath, task.rotX, task.rotY, task.rotZ, t.toString());
                         part = null;
@@ -315,10 +314,23 @@ public class AsyncBakePipeline {
                     return new BakeResult(cacheKey, part);
                 }
             });
+            if (onTaskDone != null) {
+                // Completion callback (either outcome) → push into the reporter queue
+                Futures.addCallback(f, new FutureCallback<BakeResult>() {
+                    @Override
+                    public void onSuccess(BakeResult r) {
+                        onTaskDone.accept(task.modelPath);
+                    }
+
+                    @Override
+                    public void onFailure(Throwable t) {
+                        onTaskDone.accept(task.modelPath);
+                    }
+                });
+            }
             futures.add(f);
         }
-
-        return new Dispatch(Futures.allAsList(futures), futures, tasks, startTime, totalTasks);
+        return futures;
     }
 
     /**
@@ -427,30 +439,7 @@ public class AsyncBakePipeline {
     }
 
     private static void collectPathsFromBlockstate(BlockstateJson bs, Set<String> paths, String namespace) {
-        if (bs.variants != null) {
-            for (BlockstateJson.VariantEntry entry : bs.variants.values()) {
-                if (entry.isArray()) {
-                    for (BlockstateJson.Variant v : entry.list) {
-                        if (v.model != null) paths.add(ensureNamespace(v.model, namespace));
-                    }
-                } else if (entry.single != null && entry.single.model != null) {
-                    paths.add(ensureNamespace(entry.single.model, namespace));
-                }
-            }
-        }
-        if (bs.multipart != null) {
-            for (BlockstateJson.MultipartCase mpc : bs.multipart) {
-                if (mpc.apply != null) {
-                    if (mpc.apply.isArray()) {
-                        for (BlockstateJson.Variant v : mpc.apply.list) {
-                            if (v.model != null) paths.add(ensureNamespace(v.model, namespace));
-                        }
-                    } else if (mpc.apply.single != null && mpc.apply.single.model != null) {
-                        paths.add(ensureNamespace(mpc.apply.single.model, namespace));
-                    }
-                }
-            }
-        }
+        bs.forEachModelPath(modelPath -> paths.add(ensureNamespace(modelPath, namespace)));
     }
 
     /**

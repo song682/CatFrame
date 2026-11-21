@@ -42,7 +42,7 @@ public class TextureSlots {
 
     // ==================== Factory methods ====================
 
-/**
+    /**
      * Build TextureSlots from {@link ModelJson} textures map.
      * <p>
      * Iterates model.textures entries, skipping {@code #xxx} refs (resolved in
@@ -76,8 +76,8 @@ public class TextureSlots {
                     continue;
                 }
 
-// Lookup IIcon: findIcon returns valid icon for non-null refs (missing → missingno),
-        // null only possible from empty path ref (defensive skip)
+                // Lookup IIcon: findIcon returns valid icon for non-null refs (missing → missingno),
+                // null only possible from empty path ref (defensive skip)
                 IIcon icon = findIcon(value, globalIconMap);
                 if (icon != null) {
                     result.put(key, icon);
@@ -89,18 +89,6 @@ public class TextureSlots {
 
         return new TextureSlots(result);
     }
-
-    /**
-     * Build TextureSlots from pre-built Map (for backward compat).
-     */
-    public static TextureSlots fromIconMap(Map<String, IIcon> iconMap) {
-        return new TextureSlots(new LinkedHashMap<>(iconMap));
-    }
-
-    /**
-     * Empty TextureSlots.
-     */
-    public static final TextureSlots EMPTY = new TextureSlots(Collections.emptyMap());
 
     // ==================== Query ====================
 
@@ -171,20 +159,6 @@ public class TextureSlots {
     }
 
     /**
-     * Get all resolved texture paths.
-     */
-    public Set<String> getTexturePaths() {
-        return resolvedIcons.keySet();
-    }
-
-    /**
-     * Get immutable view of underlying icon map.
-     */
-    public Map<String, IIcon> getIconMap() {
-        return Collections.unmodifiableMap(resolvedIcons);
-    }
-
-    /**
      * Convert to {@code Map<String, IIcon>} format required by {@link JsonModelBake#bakeElement}.
      * For backward compat.
      */
@@ -201,7 +175,7 @@ public class TextureSlots {
 
     // ==================== Internal helpers ====================
 
-/**
+    /**
      * Look up IIcon by texture path.
      * <p>
      * [Render three-domain architecture] Vanilla backend semantics (single path): textureIcons

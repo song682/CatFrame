@@ -5,6 +5,7 @@ import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.IBlockStateProvider;
 import decok.dfcdvadstf.catframe.model.ModelRegistry;
+import decok.dfcdvadstf.catframe.model.Models;
 import decok.dfcdvadstf.catframe.model.state.property.MetaBlockProperty;
 import decok.dfcdvadstf.catframe.model.state.property.Property;
 import net.minecraft.block.Block;
@@ -396,7 +397,7 @@ public final class BlockStateInheritance {
      * Inheritance resolution result: the merged {@link BlockStateDefinition} plus additional
      * model-behavior configuration.
      * <p>
-     * Consumed by {@link CatModels.Spec} / {@code ModernBlock.register}: fields not
+     * Consumed by {@link Models.Spec} / {@code ModernBlock.register}: fields not
      * explicitly configured are filled from the inheritance result, while explicitly
      * configured fields keep priority.
      */

@@ -13,6 +13,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Adapter that wraps {@link ModelJson} as the {@link UnbakedModel} interface.
@@ -81,6 +82,12 @@ public class ModelJsonUnbakedAdapter implements UnbakedModel {
         return json.texture_size;
     }
 
+    @Nullable
+    @Override
+    public Set<String> forceTranslucentTextureVars() {
+        return json.textureForceTranslucent == null ? null : json.textureForceTranslucent.keySet();
+    }
+
     // ==================== Baking entry point ====================
 
     /**
@@ -103,15 +110,20 @@ public class ModelJsonUnbakedAdapter implements UnbakedModel {
     @Override
     public BlockStateModelPart bake(TextureSlots textures, float rotationX, float rotationY, float rotationZ,
                                     boolean uvlock) {
+        // Every model attribute below is read through the UnbakedModel accessors, so this method
+        // stays independent of the ModelJson field layout (an alternate UnbakedModel implementation
+        // can reuse the same baking flow).
+
         // 1. Fetch texture_size
-        int[] texSize = json.texture_size;
+        int[] texSize = textureSize();
 
         // 2. Build iconMap (backward compatible with BlockJsonModelBake.bakeElement's Map<String, IIcon> parameter)
         Map<String, IIcon> iconMap = textures.toIconMap();
 
         // 3. Check elements (aligned with 26.1.2: particleMaterial is independent of geometry baking —
         //    the particle slot must still be captured, otherwise an empty-geometry model loses its declared particle texture)
-        if (json.elements == null || json.elements.isEmpty()) {
+        List<ModelJson.Element> elements = elements();
+        if (elements == null || elements.isEmpty()) {
             CatFrame.logger.warn("[ModelJsonUnbakedAdapter] bake: model '{}' has no elements", modelPath);
             return BlockStateModelPart.fromQuads(null, null, textures.getIcon("particle"));
         }
@@ -119,11 +131,10 @@ public class ModelJsonUnbakedAdapter implements UnbakedModel {
         // 4. Iterate elements and bake them into BakedQuads
         //    force_translucent texture variables (chain-expanded by ModelResolver) mark the whole
         //    element translucent; pass their name set so each element can detect it at bake time.
-        java.util.Set<String> forceVars = (json.textureForceTranslucent != null
-                && !json.textureForceTranslucent.isEmpty())
-                ? json.textureForceTranslucent.keySet() : null;
+        //    An empty set and null are equivalent for JsonModelBake.isElementForcedTranslucent.
+        Set<String> forceVars = forceTranslucentTextureVars();
         List<BakedQuad> quads = new ArrayList<>();
-        for (ModelJson.Element element : json.elements) {
+        for (ModelJson.Element element : elements) {
             List<BakedQuad> elementQuads = JsonModelBake.bakeElement(element, iconMap, texSize, forceVars);
             if (elementQuads != null) {
                 quads.addAll(elementQuads);
@@ -131,7 +142,7 @@ public class ModelJsonUnbakedAdapter implements UnbakedModel {
         }
 
         // 5. Generate side quads for builtin/generated models (pixel-level edge extrusion shading)
-        if (json.builtinGenerated && !iconMap.isEmpty()) {
+        if (isBuiltinGenerated() && !iconMap.isEmpty()) {
             int totalSideQuads = 0;
             for (Map.Entry<String, IIcon> texEntry : iconMap.entrySet()) {
                 // Derive tintIndex from the texture key name (layer0→0, layer1→1, ... others→-1)
@@ -156,9 +167,10 @@ public class ModelJsonUnbakedAdapter implements UnbakedModel {
         }
 
         // 6. Propagate the model-level guiLight to all quads
-        if (json.guiLight != null) {
+        String modelGuiLight = guiLight();
+        if (modelGuiLight != null) {
             for (BakedQuad q : quads) {
-                q.guiLight = json.guiLight;
+                q.guiLight = modelGuiLight;
             }
         }
 
@@ -166,10 +178,11 @@ public class ModelJsonUnbakedAdapter implements UnbakedModel {
         // Aligned with 26.1.2 SimpleModelWrapper.useAmbientOcclusion: the model-level flag drives
         // the AO/flat dispatch. Element-level "ambientocclusion" is a CatFrame extension and keeps
         // precedence (child overrides model default).
-        if (json.ambientocclusion != null) {
+        Boolean modelAmbientOcclusion = ambientOcclusion();
+        if (modelAmbientOcclusion != null) {
             for (BakedQuad q : quads) {
                 if (q.ambientOcclusion == null) {
-                    q.ambientOcclusion = json.ambientocclusion;
+                    q.ambientOcclusion = modelAmbientOcclusion;
                 }
             }
         }
@@ -208,7 +221,7 @@ public class ModelJsonUnbakedAdapter implements UnbakedModel {
         }
 
         CatFrame.logger.debug("[ModelJsonUnbakedAdapter] bake: '{}' | elements={} | quads={} | rotX={} rotY={} rotZ={}",
-                modelPath, json.elements.size(), quads.size(), rotationX, rotationY, rotationZ);
+                modelPath, elements.size(), quads.size(), rotationX, rotationY, rotationZ);
 
         // 9. Capture the textures.particle slot (the only bake-time retention point; the slot is null when missing —
         //    ParticleIconResolver maps missingno per high-version semantics).
@@ -216,6 +229,6 @@ public class ModelJsonUnbakedAdapter implements UnbakedModel {
         IIcon particleIcon = textures.getIcon("particle");
 
         // 10. Wrap as BlockStateModelPart (carrying display transforms + the particle slot)
-        return BlockStateModelPart.fromQuads(quads, json.display, particleIcon);
+        return BlockStateModelPart.fromQuads(quads, display(), particleIcon);
     }
 }

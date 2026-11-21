@@ -197,7 +197,7 @@ public class VanillaModelManager {
                             registerResidentBlockModel(block, bs);
                         } else {
                             // legacy: use a lazy single model — holds the modelPath and fetches from BakedModelCache at render time
-                            ModelRegistry.registerBlockModel(block,
+                            ModelRegistry.registeredBlockModels.put(block,
                                     new LazySingleBlockModel(blockEntry.getValue()));
                         }
                     }
@@ -380,7 +380,7 @@ public class VanillaModelManager {
             if (redirect != null) {
                 ResidentStateModel.Builder rb = ResidentStateModel.builder(block)
                         .redirect(redirect, ns);
-                ModelRegistry.registerBlockModel(block, rb.build());
+                ModelRegistry.registeredBlockModels.put(block, rb.build());
                 return;
             }
 
@@ -389,7 +389,7 @@ public class VanillaModelManager {
             // attribute-less fallback chain. null is a no-op (unchanged behavior).
             ResidentStateModel.Builder nb = ResidentStateModel.builder(block).blockstate(bs)
                     .stateDefinition(ModelRegistry.getStateDefinition(block));
-            ModelRegistry.registerBlockModel(block, nb.build());
+            ModelRegistry.registeredBlockModels.put(block, nb.build());
         }
 
         /**

@@ -8,6 +8,7 @@ import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Unbaked model definition. Counterpart of {@code UnbakedModel} in 26.1.2.
@@ -74,6 +75,21 @@ public interface UnbakedModel {
      */
     @Nullable
     int[] textureSize();
+
+    /**
+     * Texture variable names flagged {@code force_translucent}; every element face referencing
+     * one of them is baked as translucent.
+     * <p>
+     * A CatFrame extension (26.1.2 has no equivalent) and it is inherited-friendly: the set is
+     * chain-expanded by ModelResolver, so a model that only declares the flag on a parent still
+     * reports it. Corresponds to ModelJson.textureForceTranslucent.
+     *
+     * @return the flagged texture variable names, may be null or empty when none are declared
+     */
+    @Nullable
+    default Set<String> forceTranslucentTextureVars() {
+        return null;
+    }
 
     /**
      * Baking entry point: converts an unbaked model into a render-ready {@link BlockStateModelPart}.

@@ -3,11 +3,9 @@ package decok.dfcdvadstf.catframe.model;
 import com.google.common.base.Optional;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
-import com.google.common.cache.CacheStats;
 import com.google.common.cache.LoadingCache;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.core.baking.BakingCore;
-import decok.dfcdvadstf.catframe.model.core.baking.ModelBaker;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import net.minecraft.util.IIcon;
 
@@ -112,29 +110,6 @@ public class BakedModelCache {
     }
 
     /**
-     * Batch pre-bake. Called by async pre-bake pipeline.
-     * <p>
-     * Triggers bake for each request and writes to cache, skipping already-cached keys.
-     *
-     * @param requests cacheKey → BakeRequest map
-     */
-    public void bulkBake(Map<String, BakeRequest> requests) {
-        int baked = 0;
-        for (Map.Entry<String, BakeRequest> entry : requests.entrySet()) {
-            String key = entry.getKey();
-            if (cache.getIfPresent(key) != null) continue;
-            BakeRequest req = entry.getValue();
-            BlockStateModelPart result = BakingCore.bake(req.modelPath, req.rotX, req.rotY, req.rotZ, this.iconMap);
-            if (result != null) {
-                cache.put(key, Optional.of(result));
-                baked++;
-            }
-        }
-        CatFrame.logger.info("[BakedModelCache] bulk pre-bake: {} new models (total cache: {})",
-                baked, cache.size());
-    }
-
-    /**
      * Directly write pre-baked results. Used by async pipeline after collecting results for bulk insertion.
      */
     public void bulkPut(Map<String, BlockStateModelPart> results) {
@@ -169,14 +144,6 @@ public class BakedModelCache {
     }
 
     /**
-     * Get currently stored IIcon map.
-     */
-    @Nullable
-    public Map<String, IIcon> getIconMap() {
-        return iconMap;
-    }
-
-    /**
      * Current cache generation: changes whenever baked results were invalidated (reload / re-stitch).
      */
     public long getGeneration() {
@@ -188,40 +155,6 @@ public class BakedModelCache {
      */
     public int size() {
         return (int) cache.size();
-    }
-
-    /**
-     * Get lazy bake trigger count since last clear (Guava load count).
-     */
-    public int getLazyBakeCount() {
-        return (int) cache.stats().loadCount();
-    }
-
-    /**
-     * Get cache hit count.
-     */
-    public long getHitCount() {
-        return cache.stats().hitCount();
-    }
-
-    /**
-     * Get cache miss count.
-     */
-    public long getMissCount() {
-        return cache.stats().missCount();
-    }
-
-    /**
-     * Dump cache statistics.
-     */
-    public void dumpStats() {
-        CacheStats stats = cache.stats();
-        long hitCount = stats.hitCount();
-        long missCount = stats.missCount();
-        long total = hitCount + missCount;
-        double hitRate = total > 0 ? (hitCount * 100.0 / total) : 0;
-        CatFrame.logger.info("[BakedModelCache] stats: size={}, hits={}, misses={}, hitRate={}%, lazyBakes={}",
-                size(), hitCount, missCount, String.format("%.1f", hitRate), stats.loadCount());
     }
 
     /**
@@ -295,38 +228,5 @@ public class BakedModelCache {
             return Integer.toString((int) v);
         }
         return Float.toString(v);
-    }
-
-    /**
-     * Bake request data.
-     */
-    public static class BakeRequest {
-        public final String modelPath;
-        public final float rotX;
-        public final float rotY;
-        public final float rotZ;
-
-        public BakeRequest(String modelPath, float rotX, float rotY, float rotZ) {
-            this.modelPath = modelPath;
-            this.rotX = rotX;
-            this.rotY = rotY;
-            this.rotZ = rotZ;
-        }
-
-        public static BakeRequest of(String modelPath) {
-            return new BakeRequest(modelPath, 0, 0, 0);
-        }
-
-        public static BakeRequest of(String modelPath, float rotY) {
-            return new BakeRequest(modelPath, 0, rotY, 0);
-        }
-
-        public static BakeRequest of(String modelPath, float rotX, float rotY) {
-            return new BakeRequest(modelPath, rotX, rotY, 0);
-        }
-
-        public static BakeRequest of(String modelPath, float rotX, float rotY, float rotZ) {
-            return new BakeRequest(modelPath, rotX, rotY, rotZ);
-        }
     }
 }

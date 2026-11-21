@@ -216,7 +216,7 @@ public class ModernBlock extends Block implements IBlockStateProvider {
         }
 
         // Register a BlockStateModel for ItemBlock rendering fallback
-        ModelRegistry.registerBlockModel(block, new LazyStateProviderBlockModel(block));
+        ModelRegistry.registeredBlockModels.put(block, new LazyStateProviderBlockModel(block));
 
         if (FMLCommonHandler.instance().getSide() == Side.CLIENT) {
             int id = RenderJsonBlockModel.register(block);

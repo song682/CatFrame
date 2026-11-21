@@ -7,7 +7,6 @@ import decok.dfcdvadstf.catframe.CatFrame;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -57,21 +56,5 @@ public final class RenderExecutors {
             }
         }
         return local;
-    }
-
-    /**
-     * Shuts down the thread pool. Called on mod unload or game shutdown.
-     */
-    public static synchronized void shutdown() {
-        if (instance != null) {
-            instance.shutdownNow();
-            try {
-                instance.awaitTermination(5, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            instance = null;
-            CatFrame.logger.info("[RenderExecutors] thread pool shut down");
-        }
     }
 }

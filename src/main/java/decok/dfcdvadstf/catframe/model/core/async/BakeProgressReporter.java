@@ -5,7 +5,6 @@ import cpw.mods.fml.common.ProgressManager.ProgressBar;
 import decok.dfcdvadstf.catframe.CatFrame;
 
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Two-level progress bar reporter for the FML loading screen.
@@ -48,8 +47,6 @@ public class BakeProgressReporter {
 
     /** Lock-free queue for completion notices pushed by worker threads */
     private final ConcurrentLinkedQueue<String> completedNames = new ConcurrentLinkedQueue<>();
-    /** Completion counter incremented by worker threads */
-    private final AtomicInteger completedCount = new AtomicInteger(0);
 
     // ==================== Lifecycle ====================
 
@@ -95,11 +92,10 @@ public class BakeProgressReporter {
 
     /**
      * Called by a worker thread after a bake completes to push the model path into the queue.
-     * Thread-safe (ConcurrentLinkedQueue + AtomicInteger).
+     * Thread-safe (ConcurrentLinkedQueue).
      */
     public void reportBakeComplete(String modelPath) {
         completedNames.add(modelPath);
-        completedCount.incrementAndGet();
     }
 
     /**

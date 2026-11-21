@@ -3,7 +3,6 @@ package decok.dfcdvadstf.catframe.model.core.baking;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.BakedModelCache;
 import decok.dfcdvadstf.catframe.model.VanillaModelManager;
-import decok.dfcdvadstf.catframe.model.VanillaTextureTracker;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import net.minecraft.util.IIcon;
 
@@ -24,40 +23,6 @@ import java.util.Map;
 public class BakingCore {
 
     private BakingCore() {}
-
-    /**
-     * Convenience overload: no Z-axis rotation.
-     */
-    @Nullable
-    public static BlockStateModelPart bake(String modelPath, float rotX, float rotY) {
-        return bake(modelPath, rotX, rotY, 0, false, VanillaTextureTracker.textureIcons);
-    }
-
-    /**
-     * Convenience overload: no Z-axis rotation, explicit iconMap.
-     */
-    @Nullable
-    public static BlockStateModelPart bake(String modelPath, float rotX, float rotY,
-                                            @Nullable Map<String, IIcon> iconMap) {
-        return bake(modelPath, rotX, rotY, 0, false, iconMap);
-    }
-
-    /**
-     * Bakes a single model into a {@link BlockStateModelPart} (uses the current stitch cycle's iconMap).
-     * <p>
-     * Pure-function semantics: identical (modelPath, rotX, rotY, rotZ, iconMap) inputs always produce semantically equivalent results.
-     * No static cache or global state is written.
-     *
-     * @param modelPath model path (e.g. "block/stone", "builtin/generated")
-     * @param rotX      X-axis rotation angle (any angle is supported)
-     * @param rotY      Y-axis rotation angle (any angle is supported)
-     * @param rotZ      Z-axis rotation angle (any angle is supported)
-     * @return the baked model part, or null on failure
-     */
-    @Nullable
-    public static BlockStateModelPart bake(String modelPath, float rotX, float rotY, float rotZ) {
-        return bake(modelPath, rotX, rotY, rotZ, false, VanillaTextureTracker.textureIcons);
-    }
 
     /**
      * Bakes a single model into a {@link BlockStateModelPart} with an explicitly specified iconMap.
@@ -82,9 +47,9 @@ public class BakingCore {
      * Bakes a single model into a {@link BlockStateModelPart} with an explicitly specified iconMap
      * and blockstate UV-lock.
      * <p>
-     * This is the single full implementation; the shorter overloads only fill in the defaults
-     * (no uvlock / current stitch iconMap) and forward here. The path → JSON resolution itself
-     * lives in {@link ModelBaker}, so this class only adds the failure logging.
+     * This is the full implementation; the iconMap-only overload fills in the default
+     * (no uvlock) and forwards here. The path → JSON resolution itself lives in
+     * {@link ModelBaker}, so this class only adds the failure logging.
      * <p>
      * When {@code uvlock} is true and a non-zero rotation is applied, the texture stays locked to the
      * world axes (geometry rotates but the UV does not follow). This must be part of the bake cache

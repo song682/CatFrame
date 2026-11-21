@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  * <p>
  * Architecture (Fork-Join pattern, replacing the original Akka Actor Per-Stage):
  * <pre>
- *   triggerAsyncBake()
+ *   triggerBakeBlocking()
  *   ├── collect all model paths to bake (collectModelPaths)
  *   ├── topological sort (ModelResolver.topologicalSort)
  *   ├── generate BakeTasks (each model × common rotation combinations)
@@ -85,59 +85,6 @@ public class AsyncBakePipeline {
      * to {@link BakedModelCache} lazy baking.
      */
     private static final long BAKE_BARRIER_TIMEOUT_SECONDS = 60L;
-
-    /**
-     * Dispatch result: the aggregate future + start time + task count + individual future list
-     * (for progress reporting). dispatch returns null when there are no models to bake.
-     */
-    private static final class Dispatch {
-        final ListenableFuture<List<BakeResult>> all;
-        final List<ListenableFuture<BakeResult>> futures;
-        final List<BakeTask> tasks;
-        final long startTime;
-        final int totalTasks;
-
-        Dispatch(ListenableFuture<List<BakeResult>> all,
-                 List<ListenableFuture<BakeResult>> futures,
-                 List<BakeTask> tasks,
-                 long startTime, int totalTasks) {
-            this.all = all;
-            this.futures = futures;
-            this.tasks = tasks;
-            this.startTime = startTime;
-            this.totalTasks = totalTasks;
-        }
-    }
-
-    /**
-     * Triggers asynchronous pre-baking (non-blocking). Kept for legacy callers.
-     * <p>
-     * Returns immediately after submitting all bake tasks to the shared thread pool; baking runs in
-     * the background in parallel and, once all tasks finish, the results are automatically loaded
-     * into {@link BakedModelCache}.
-     *
-     * @param iconMap the IIcon map for the current stitch cycle
-     */
-    public static void triggerAsyncBake(@Nullable final Map<String, IIcon> iconMap) {
-        final Dispatch d = dispatch(iconMap);
-        if (d == null) return;
-
-        // Aggregate all results → load them into the cache (callback runs on a pool thread)
-        Futures.addCallback(d.all, new FutureCallback<List<BakeResult>>() {
-            @Override
-            public void onSuccess(List<BakeResult> results) {
-                applyResults(results, d.startTime);
-            }
-
-            @Override
-            public void onFailure(Throwable t) {
-                CatFrame.logger.error("[AsyncBake] pipeline failed: {}", t.getMessage(), t);
-            }
-        });
-
-        CatFrame.logger.info("[AsyncBake] pipeline triggered (non-blocking) | iconMap.size={}",
-                iconMap != null ? iconMap.size() : 0);
-    }
 
     /**
      * Triggers pre-baking and blocks until everything is complete ("async prepare, sync switch").
@@ -223,39 +170,22 @@ public class AsyncBakePipeline {
     }
 
     /**
-     * Collects model paths, generates tasks, submits them to the thread pool, and returns the
-     * aggregate future. Returns {@code null} when there are no models to bake.
-     */
-    @Nullable
-    private static Dispatch dispatch(@Nullable final Map<String, IIcon> iconMap) {
-        Plan plan = plan(iconMap);
-        if (plan == null) return null;
-
-        // No per-task progress hook here: the non-blocking path has no barrier to poll.
-        List<ListenableFuture<BakeResult>> futures = submitTasks(plan.tasks, null);
-        return new Dispatch(Futures.allAsList(futures), futures, plan.tasks, plan.startTime, plan.tasks.size());
-    }
-
-    /**
-     * Planning result of one pre-bake round: the expanded rotation tasks, the number of
-     * distinct model paths they came from, and the planning timestamp (elapsed-time basis
-     * for the completion log).
+     * Planning result of one pre-bake round: the expanded rotation tasks and the planning
+     * timestamp (elapsed-time basis for the completion log).
      */
     private static final class Plan {
         final List<BakeTask> tasks;
-        final int modelCount;
         final long startTime;
 
-        Plan(List<BakeTask> tasks, int modelCount, long startTime) {
+        Plan(List<BakeTask> tasks, long startTime) {
             this.tasks = tasks;
-            this.modelCount = modelCount;
             this.startTime = startTime;
         }
     }
 
     /**
      * Collect every model path, topologically sort them and expand each into the common
-     * rotation combinations. Shared by the blocking barrier and the non-blocking dispatch.
+     * rotation combinations. Used by the blocking barrier.
      *
      * @return the planned tasks, or {@code null} when there is nothing to bake
      */
@@ -278,7 +208,7 @@ public class AsyncBakePipeline {
         CatFrame.logger.info("[AsyncBake] dispatching {} bake tasks for {} models",
                 tasks.size(), modelPaths.size());
 
-        return new Plan(tasks, modelPaths.size(), System.nanoTime());
+        return new Plan(tasks, System.nanoTime());
     }
 
     /**
@@ -288,11 +218,11 @@ public class AsyncBakePipeline {
      *
      * @param tasks      planned bake tasks (topological order)
      * @param onTaskDone invoked with the model path once a task settles (success or failure),
-     *                   used by the blocking barrier to feed its progress reporter; may be null
+     *                   used by the barrier to feed its progress reporter
      * @return the per-task futures, index-aligned with {@code tasks}
      */
     private static List<ListenableFuture<BakeResult>> submitTasks(List<BakeTask> tasks,
-                                                                  @Nullable final Consumer<String> onTaskDone) {
+                                                                  final Consumer<String> onTaskDone) {
         List<ListenableFuture<BakeResult>> futures = new ArrayList<>(tasks.size());
         for (final BakeTask task : tasks) {
             ListenableFuture<BakeResult> f = RenderExecutors.get().submit(new Callable<BakeResult>() {
@@ -314,27 +244,26 @@ public class AsyncBakePipeline {
                     return new BakeResult(cacheKey, part);
                 }
             });
-            if (onTaskDone != null) {
-                // Completion callback (either outcome) → push into the reporter queue
-                Futures.addCallback(f, new FutureCallback<BakeResult>() {
-                    @Override
-                    public void onSuccess(BakeResult r) {
-                        onTaskDone.accept(task.modelPath);
-                    }
+            // Completion callback (either outcome) → push into the reporter queue
+            Futures.addCallback(f, new FutureCallback<BakeResult>() {
+                @Override
+                public void onSuccess(BakeResult r) {
+                    onTaskDone.accept(task.modelPath);
+                }
 
-                    @Override
-                    public void onFailure(Throwable t) {
-                        onTaskDone.accept(task.modelPath);
-                    }
-                });
-            }
+                @Override
+                public void onFailure(Throwable t) {
+                    onTaskDone.accept(task.modelPath);
+                }
+            });
             futures.add(f);
         }
         return futures;
     }
 
     /**
-     * Bulk-loads bake results into {@link BakedModelCache}. Shared by the async callback and the blocking barrier.
+     * Bulk-loads bake results into {@link BakedModelCache}. Shared by the barrier's synchronous
+     * apply and the deferred callback used after a collection timeout.
      */
     private static void applyResults(List<BakeResult> results, long startTime) {
         long elapsed = (System.nanoTime() - startTime) / 1_000_000;
@@ -347,13 +276,6 @@ public class AsyncBakePipeline {
         BakedModelCache.INSTANCE.bulkPut(resultMap);
         CatFrame.logger.info("[AsyncBake] complete: {} models baked in {}ms (cache size: {})",
                 resultMap.size(), elapsed, BakedModelCache.INSTANCE.size());
-    }
-
-    /**
-     * Shuts down the underlying thread pool. Called on mod unload or game shutdown.
-     */
-    public static void shutdown() {
-        RenderExecutors.shutdown();
     }
 
     // ==================== Internal: task collection and generation ====================

@@ -189,7 +189,7 @@ public final class Models {
 
             // Resident block model (redirect mode allows bs to be null)
             ResidentStateModel model = spec.buildBlockModel(bs);
-            ModelRegistry.registerBlockModel(block, model);
+            ModelRegistry.registeredBlockModels.put(block, model);
             count++;
         }
         if (count > 0 && CatFrameConfig.shouldLogDebug()) {

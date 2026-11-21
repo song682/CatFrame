@@ -4,24 +4,23 @@ package decok.dfcdvadstf.catframe.model;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.core.component.DataComponents;
-import decok.dfcdvadstf.catframe.model.render.RenderJsonItemModel;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
-import net.minecraftforge.client.MinecraftForgeClient;
 
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Model registration API extracted from {@link VanillaModelManager}.
+ * Model storage and lookup API extracted from {@link VanillaModelManager}.
  * <p>
- * Responsible for registering BlockStateModels and ItemModels, and
- * providing the public API for looking up registered models.
+ * Holds the registered BlockStateModels and ItemModels (the {@code registered*} maps are the
+ * write side, used directly by the registration flows) and provides the public API for
+ * looking up registered models.
  * <p>
  * Item-context rendering (hand / GUI / dropped) is driven exclusively
  * by registered {@link ItemStateModel}s loaded from {@code items/{name}.json}.
@@ -47,30 +46,6 @@ public class ModelRegistry {
     /** items with {@code oversized_in_gui=true} — GUI models may overflow slot (goes through PiP channel, no clip/clamp). */
     public static final Set<Item> oversizedItems = ConcurrentHashMap.newKeySet();
     static final Map<Block, BlockStateDefinition<?>> blockStateDefinitions = new ConcurrentHashMap<>();
-
-    /**
-         * Register a BlockStateModel for a block. Overrides any previously registered model.
-         */
-        public static void registerBlockModel(Block block, BlockStateModel model) {
-            registeredBlockModels.put(block, model);
-        }
-
-        /**
-         * Register an item model for an item.
-         * Also immediately registers the Forge IItemRenderer if the model system has been initialized.
-         * <p>
-         * Manually registered models are marked persistent: they survive
-         * {@link VanillaModelManager.Baking#registerItemModels()}, which only clears auto-generated
-         * wrappers from {@code model_mappings.json}.
-         */
-        public static void registerItemModel(Item item, ItemStateModel model) {
-            registeredItemModels.put(item, model);
-            persistentItemModels.add(item);
-            // If baking done, immediately register Forge IItemRenderer
-            if (ModelManagerDataLoader.initialized) {
-                MinecraftForgeClient.registerItemRenderer(item, RenderJsonItemModel.INSTANCE);
-            }
-        }
 
     /**
      * Get the item model for rendering — never returns {@code null}.

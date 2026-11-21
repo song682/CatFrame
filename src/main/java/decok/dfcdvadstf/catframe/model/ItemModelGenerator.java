@@ -74,8 +74,8 @@ public class ItemModelGenerator {
             // getIconWidth(), which reports the padded storage size under
             // anisotropic filtering.
             AtlasPixelCache.CachedSprite cached = AtlasPixelCache.getSprite(sprite.getIconName());
-            if ((cached == null || cached.pixels.length < cached.width * cached.height) && CatFrameConfig.shouldLogDebug()) {
-                CatFrame.logger.debug("[ItemModelGenerator] no pixel data for sprite '{}'", sprite.getIconName());
+            if (cached == null || cached.pixels.length < cached.width * cached.height) {
+                if (CatFrameConfig.shouldLogDebug()) CatFrame.logger.debug("[ItemModelGenerator] no pixel data for sprite '{}'", sprite.getIconName());
                 return quads;
             }
             flatPixels = cached.pixels;

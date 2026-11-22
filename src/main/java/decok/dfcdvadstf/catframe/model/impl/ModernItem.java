@@ -3,11 +3,7 @@ package decok.dfcdvadstf.catframe.model.impl;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.model.IItemStateProvider;
-import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.VanillaModelManager;
-import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
-import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
-import decok.dfcdvadstf.catframe.model.state.property.ItemProperties;
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
@@ -17,29 +13,21 @@ import net.minecraft.util.IIcon;
 import java.util.*;
 
 /**
- * ModernItem — extended Item with two key features over vanilla Item:
+ * ModernItem — extended Item with one key feature over vanilla Item:
  *
- * <h3>1. Multi-layer texture rendering</h3>
+ * <h3>Multi-layer texture rendering</h3>
  * Subclasses can specify any number (3+) of rendering passes via
  * {@link #setLayerCount(int)} / {@link #setLayerTextureNames(String...)}.
  * Vanilla only supports 1 or 2 passes; ModernItem supports N passes.
  * Each pass renders a separate full-brightness flat quad in the GUI.
  *
- * <h3>2. Dual-model rendering (2D inventory + 3D handheld)</h3>
- * Use {@link #setModels(String, String)} to specify
- * separate 2D (inventory) and 3D (handheld) model paths.
- * Internally an {@link ItemStateNode} decision tree is built which
- * automatically dispatches:
- * <ul>
- * <li>GUI / dropped item → 2D inventory model (builtin/generated, with side
- * thickness)</li>
- * <li>First/third person hand → 3D handheld model</li>
- * </ul>
- * When only one model is set, that model is used for all phases.
- *
  * <h3>Model system compatibility</h3>
  * ModernItem is a plain {@link Item} subclass — it works transparently
  * with {@link VanillaModelManager} and the existing JSON model pipeline.
+ * Which model to use per render stage is data, resolved from
+ * {@code assets/<namespace>/items/<name>.json}; this class declares no model
+ * and carries no rendering logic (the {@link IItemStateProvider} defaults
+ * are left intact, so subclasses may override them when they need to).
  */
 public class ModernItem extends Item implements IItemStateProvider {
 
@@ -58,28 +46,6 @@ public class ModernItem extends Item implements IItemStateProvider {
      * Number of render passes (default 1).
      */
     protected int layerCount;
-
-    // ==================== Dual-model configuration ====================
-
-    /**
-     * 2D inventory model path (e.g. "item/bluey_inventory"), used for
-     * GUI and dropped item rendering.
-     * Set by {@link #setModels(String, String)}.
-     */
-    protected String inventoryModelPath;
-
-    /**
-     * 3D handheld model path (e.g. "item/bluey"), used for first/third
-     * person hand rendering.
-     * Set by {@link #setModels(String, String)}.
-     */
-    protected String handModelPath;
-
-    /**
-     * ItemState decision tree root node.
-     * Built by {@link #setModels(String, String)} from single or dual model config.
-     */
-    protected ItemStateNode itemStateRoot;
 
     // ==================== Constructors ====================
 
@@ -202,143 +168,6 @@ public class ModernItem extends Item implements IItemStateProvider {
         if (layerIcons[0] != null) {
             this.itemIcon = layerIcons[0];
         }
-    }
-
-    // ==================== Dual-model API ====================
-
-    /**
-     * Set separate 2D and 3D model paths for this item.
-     *             <p>
-     *             Set an internal {@link ItemStateNode} node：
-     *             <ul>
-     *             <li>GUI / looting stage（display_context = ITEM_GUI /
-     *             DROPPED_ITEM_GROUND）→ 2D inventory model</li>
-     *             <li>Handheld phase (display_context = ITEM_HAND_FIRST_PERSON /
-     *             ITEM_HAND_THIRD_PERSON）→ 3D handheld model</li>
-     *             </ul>
-     *             If only a model is input, regressed to the single
-     *             {@link ItemStateNode.ModelLeaf}.
-     *             <p>
-     *             Must be called <b>before</b>
-     *             {@link ModelManagerDataLoader#init()}
-     *             so that texture collection can pick up both models' textures.
-     *             </p>
-     *
-     * @param inventoryModel 2D model path for GUI and dropped items (e.g.
-     *                       "item/bluey_inventory")
-     * @param handModel      3D model path for handheld rendering (e.g.
-     *                       "item/bluey")
-     * @return this
-     */
-    public ModernItem setModels(String inventoryModel, String handModel) {
-        this.inventoryModelPath = inventoryModel;
-        this.handModelPath = handModel;
-        rebuildItemStateRoot();
-        return this;
-    }
-
-    /**
-     * Rebuild ItemState decision tree from current {@link #inventoryModelPath} / {@link #handModelPath}.
-     */
-    private void rebuildItemStateRoot() {
-        if (inventoryModelPath == null && handModelPath == null) {
-            this.itemStateRoot = null;
-            return;
-        }
-
-        if (hasDualModels()) {
-            ItemStateNode inventoryLeaf = new ItemStateNode.ModelLeaf(inventoryModelPath);
-            ItemStateNode handLeaf = new ItemStateNode.ModelLeaf(handModelPath);
-
-            List<ItemStateNode.SelectCase> cases = new ArrayList<>();
-            // Handheld / item-frame 3D phases -> hand model
-            // Handheld / item-frame 3D phases -> hand model
-            cases.add(new ItemStateNode.SelectCase(new LinkedHashSet<>(Arrays.asList(
-                    RenderPhase.ITEM_HAND_FIRST_PERSON.name(),
-                    RenderPhase.ITEM_HAND_THIRD_PERSON.name(),
-                    RenderPhase.ITEM_FIXED.name())), handLeaf));
-            // GUI / dropped-item 2D phases -> inventory model
-            // Dropped block items also use 2D inventory model (ModernItem itself is not an ItemBlock, but kept for compat)
-            // GUI / dropped-item 2D phases -> inventory model
-            cases.add(new ItemStateNode.SelectCase(new LinkedHashSet<>(Arrays.asList(
-                    RenderPhase.ITEM_GUI.name(),
-                    RenderPhase.DROPPED_ITEM_GROUND.name(),
-                    RenderPhase.DROPPED_BLOCK_GROUND.name())), inventoryLeaf));
-
-            this.itemStateRoot = new ItemStateNode.SelectNode(
-                    ItemProperties.DISPLAY_CONTEXT.getName(), cases, inventoryLeaf);
-        } else {
-            String singlePath = inventoryModelPath != null ? inventoryModelPath : handModelPath;
-            this.itemStateRoot = new ItemStateNode.ModelLeaf(singlePath);
-        }
-    }
-
-    /**
-     * Returns true if this item has dual-model configuration.
-     */
-    public boolean hasDualModels() {
-        return inventoryModelPath != null && handModelPath != null;
-    }
-
-    // ==================== IItemStateProvider ====================
-
-    /**
-     * Deliver the code-built decision tree (from {@link #setModels(String, String)}) to
-     * CatFrame. Declaration only — evaluation and rendering belong to the pipeline-side
-     * {@code ItemStateModel}, so this item class carries no render logic.
-     */
-    @Override
-    public ItemStateNode getItemStateRoot() {
-        return itemStateRoot;
-    }
-
-    /**
-     * IItemState: returns inventory (2D GUI) model path.
-     * <p>
-     * DataLoading.init() automatically collects this path's textures during scanning.
-     * If dual-model ({@link #hasDualModels()}), hand model path is also collected.
-     *
-     * @return inventory model path, or null if not set
-     */
-    public String getModelPath() {
-        return inventoryModelPath;
-    }
-
-    /**
-     * Public accessor for 3D handheld model path.
-     * <p>
-     * Used by {@link ModelManagerDataLoader#init()} during scanning to
-     * additionally collect hand model textures for dual-model items.
-     *
-     * @return hand model path, or null if not set
-     */
-    public String getHandModelPath() {
-        return handModelPath;
-    }
-
-    /**
-     * IItemState: interface-driven declaration of model paths this item needs for texture
-     * collection ({@link IItemStateProvider#getDeclaredModelPaths()}).
-     * <p>
-     * Implementation-as-declaration: discovery phase no longer instanceof-checks ModernItem,
-     * unified collection via this method; every texture stitch reruns this method
-     * (sets are idempotent), late {@link #setModels(String, String)} declarations
-     * auto-pickup on next pass.
-     * <p>
-     * Semantics identical to legacy special-case: if inventory unset, no paths collected;
-     * dual-model returns {@code [inventory, hand]}; single-model returns {@code [inventory]}.
-     *
-     * @return declared model paths (may be empty)
-     */
-    @Override
-    public List<String> getDeclaredModelPaths() {
-        if (inventoryModelPath == null) {
-            return Collections.emptyList();
-        }
-        if (handModelPath != null) {
-            return Arrays.asList(inventoryModelPath, handModelPath);
-        }
-        return Collections.singletonList(inventoryModelPath);
     }
 
     // ==================== Convenience ====================

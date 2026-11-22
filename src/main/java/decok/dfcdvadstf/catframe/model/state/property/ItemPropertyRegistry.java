@@ -30,6 +30,65 @@ public class ItemPropertyRegistry {
     private static boolean defaultsRegistered = false;
 
     /**
+     * Canonical JSON property keys — the single source of truth for every name that an
+     * {@code items/} decision tree may reference and that {@link #registerDefaults()} binds a
+     * provider to.
+     * <p>
+     * These are the exact strings written in a JSON model ({@code "using_item"},
+     * {@code "fishing_rod/cast"}, {@code "catframe:meta"}); the typed constants in
+     * {@link ItemProperties} are built from the same values, so a key can never drift between
+     * the parsing/registration side and the property-definition side.
+     * <p>
+     * Bare names are additionally reachable under the {@code minecraft:} prefix (see
+     * {@link #register(String, ItemPropertyProvider)}), so a JSON author may write either
+     * form; the namespaced CatFrame extensions ({@code catframe:meta},
+     * {@code catframe:potion_splash}) have no alias.
+     */
+    public static final class Keys {
+        private Keys() {
+        }
+
+        // ---- Boolean properties ----
+        public static final String USING_ITEM = "using_item";
+        public static final String BROKEN = "broken";
+        public static final String DAMAGED = "damaged";
+        public static final String SELECTED = "selected";
+        public static final String CARRIED = "carried";
+        public static final String CUSTOM_MODEL_DATA_BOOL = "custom_model_data_bool";
+        public static final String COMPONENT = "component";
+        public static final String HAS_COMPONENT = "has_component";
+        public static final String EXTENDED_VIEW = "extended_view";
+        public static final String FISHING_ROD_CAST = "fishing_rod/cast";
+        public static final String KEYBIND_DOWN = "keybind_down";
+        public static final String VIEW_ENTITY = "view_entity";
+        public static final String CATFRAME_POTION_SPLASH = "catframe:potion_splash";
+
+        // ---- Numeric properties ----
+        public static final String DAMAGE = "damage";
+        public static final String CATFRAME_META = "catframe:meta";
+        public static final String COUNT = "count";
+        public static final String USE_DURATION = "use_duration";
+        public static final String USE_CYCLE = "use_cycle";
+        public static final String COOLDOWN = "cooldown";
+        public static final String TIME = "time";
+        public static final String COMPASS = "compass";
+        public static final String CROSSBOW_PULL = "crossbow/pull";
+        public static final String CUSTOM_MODEL_DATA_FLOAT = "custom_model_data_float";
+
+        // ---- Enum / string-valued properties ----
+        public static final String DISPLAY_CONTEXT = "display_context";
+        public static final String CUSTOM_MODEL_DATA_STRING = "custom_model_data_string";
+        public static final String MAIN_HAND = "main_hand";
+        public static final String CONTEXT_DIMENSION = "context_dimension";
+        public static final String CONTEXT_ENTITY_TYPE = "context_entity_type";
+        public static final String BLOCK_STATE = "block_state";
+        public static final String CHARGE_TYPE = "charge_type";
+        public static final String TRIM_MATERIAL = "trim_material";
+        public static final String LOCAL_TIME = "local_time";
+        public static final String MAX_DAMAGE = "max_damage";
+    }
+
+    /**
      * Registers a property provider. Writes both the bare name and the {@code minecraft:} prefix.
      *
      * @param name     the bare property name (without namespace)
@@ -74,9 +133,9 @@ public class ItemPropertyRegistry {
 
         // ==================== Boolean properties (13) ====================
 
-        register("using_item", (stack, phase) -> {
+        register(Keys.USING_ITEM, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
-            EntityPlayer player = getPlayerSafe();
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             if (player != null && player.isUsingItem()) {
                 ItemStack using = player.getItemInUse();
                 return using != null && using == stack;
@@ -84,34 +143,34 @@ public class ItemPropertyRegistry {
             return Boolean.FALSE;
         });
 
-        register("broken", (stack, phase) -> {
+        register(Keys.BROKEN, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
             int dmg = stack.getItemDamage();
             int max = stack.getMaxDamage();
             return max > 0 && dmg >= max;
         });
 
-        register("damaged", (stack, phase) ->
+        register(Keys.DAMAGED, (stack, phase) ->
                 stack != null && stack.getItemDamage() > 0 ? Boolean.TRUE : Boolean.FALSE);
 
-        register("selected", (stack, phase) -> {
+        register(Keys.SELECTED, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
-            EntityPlayer player = getPlayerSafe();
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             if (player == null) return Boolean.FALSE;
             ItemStack held = player.inventory.getCurrentItem();
             return held != null && held == stack;
         });
 
-        register("carried", (stack, phase) -> {
+        register(Keys.CARRIED, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
-            EntityPlayer player = getPlayerSafe();
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             if (player == null) return Boolean.FALSE;
             ItemStack carried = player.inventory.getItemStack();
             return carried != null && carried == stack;
         });
 
         // custom_model_data boolean form: checks NBT flags[index] (default index=0)
-        register("custom_model_data_bool", (stack, phase) -> {
+        register(Keys.CUSTOM_MODEL_DATA_BOOL, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
             NBTTagCompound tag = stack.getTagCompound();
             if (tag == null || !tag.hasKey("CustomModelData", 10)) return Boolean.FALSE;
@@ -122,21 +181,21 @@ public class ItemPropertyRegistry {
         });
 
         // component — placeholder, returns false
-        register("component", (stack, phase) -> Boolean.FALSE);
+        register(Keys.COMPONENT, (stack, phase) -> Boolean.FALSE);
 
         // has_component — placeholder, returns false
-        register("has_component", (stack, phase) -> Boolean.FALSE);
+        register(Keys.HAS_COMPONENT, (stack, phase) -> Boolean.FALSE);
 
-        register("extended_view", (stack, phase) -> {
+        register(Keys.EXTENDED_VIEW, (stack, phase) -> {
             // Shift + GUI rendering
-            EntityPlayer player = getPlayerSafe();
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             if (player == null) return Boolean.FALSE;
             return player.isSneaking() && phase == RenderPhase.ITEM_GUI;
         });
 
-        register("fishing_rod/cast", (stack, phase) -> {
+        register(Keys.FISHING_ROD_CAST, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
-            EntityPlayer player = getPlayerSafe();
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             if (player == null) return Boolean.FALSE;
             // 1.7.10: check the player's hook entity; also guard isDead because some
             // hook self-removal paths (out of range / item switch) kill the entity
@@ -145,13 +204,13 @@ public class ItemPropertyRegistry {
         });
 
         // keybind_down — a key binding must be specified; placeholder returns false
-        register("keybind_down", (stack, phase) -> Boolean.FALSE);
+        register(Keys.KEYBIND_DOWN, (stack, phase) -> Boolean.FALSE);
 
-        register("view_entity", (stack, phase) -> {
+        register(Keys.VIEW_ENTITY, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || mc.renderViewEntity == null) return Boolean.FALSE;
-            EntityPlayer player = getPlayerSafe();
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             return player != null && mc.renderViewEntity == player;
         });
 
@@ -159,38 +218,38 @@ public class ItemPropertyRegistry {
         // same ItemPotion (ItemPotion.isSplash) rather than a separate item like in
         // modern versions; exposed as a boolean so the items/ decision tree can
         // branch between the drinkable and splash bottle models.
-        register("catframe:potion_splash", (stack, phase) ->
+        register(Keys.CATFRAME_POTION_SPLASH, (stack, phase) ->
                 stack != null && stack.getItem() instanceof ItemPotion
                         && ItemPotion.isSplash(stack.getItemDamage())
                         ? Boolean.TRUE : Boolean.FALSE);
 
         // ==================== Numeric properties (10) ====================
 
-        register("damage", (stack, phase) ->
+        register(Keys.DAMAGE, (stack, phase) ->
                 stack != null ? stack.getItemDamage() : 0);
 
         // CatFrame extension: the 1.7.10 metadata (subtype id). Same value as
         // minecraft:damage, but semantically dedicated to exact meta subtype
         // matching (unflattened items like wool/log/dye) so minecraft:damage
         // keeps its wiki durability semantics (range_dispatch).
-        register("catframe:meta", (stack, phase) ->
+        register(Keys.CATFRAME_META, (stack, phase) ->
                 stack != null ? stack.getItemDamage() : 0);
 
-        register("count", (stack, phase) ->
+        register(Keys.COUNT, (stack, phase) ->
                 stack != null ? stack.stackSize : 0);
 
-        register("use_duration", (stack, phase) -> {
+        register(Keys.USE_DURATION, (stack, phase) -> {
             if (stack == null) return 0;
-            EntityPlayer player = getPlayerSafe();
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             if (player == null || !player.isUsingItem()) return 0;
             ItemStack using = player.getItemInUse();
             if (using == null || using != stack) return 0;
-            return computeUseDuration(player);
+            return ItemProperties.computeUseDuration(player);
         });
 
-        register("use_cycle", (stack, phase) -> {
+        register(Keys.USE_CYCLE, (stack, phase) -> {
             if (stack == null) return 0;
-            EntityPlayer player = getPlayerSafe();
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             if (player == null || !player.isUsingItem()) return 0;
             ItemStack using = player.getItemInUse();
             if (using == null || using != stack) return 0;
@@ -199,18 +258,18 @@ public class ItemPropertyRegistry {
             return remaining % period;
         });
 
-        register("cooldown", (stack, phase) -> {
+        register(Keys.COOLDOWN, (stack, phase) -> {
             // 1.7.10 has no native cooldown system; placeholder returns 0
             return 0;
         });
 
-        register("time", (stack, phase) -> {
+        register(Keys.TIME, (stack, phase) -> {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || mc.theWorld == null) return 0;
             return (int) (mc.theWorld.getWorldTime() % 24000L);
         });
 
-        register("compass", (stack, phase) -> {
+        register(Keys.COMPASS, (stack, phase) -> {
             // Compass heading angle 0-1, simplified implementation
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || mc.thePlayer == null) return 0;
@@ -220,10 +279,10 @@ public class ItemPropertyRegistry {
         });
 
         // crossbow/pull — placeholder, returns 0
-        register("crossbow/pull", (stack, phase) -> 0);
+        register(Keys.CROSSBOW_PULL, (stack, phase) -> 0);
 
         // custom_model_data numeric form: reads NBT floats[index]
-        register("custom_model_data_float", (stack, phase) -> {
+        register(Keys.CUSTOM_MODEL_DATA_FLOAT, (stack, phase) -> {
             if (stack == null) return 0.0f;
             NBTTagCompound tag = stack.getTagCompound();
             if (tag == null || !tag.hasKey("CustomModelData", 10)) return 0.0f;
@@ -236,11 +295,11 @@ public class ItemPropertyRegistry {
 
         // ==================== Enum properties (10) ====================
 
-        register("display_context", (stack, phase) ->
+        register(Keys.DISPLAY_CONTEXT, (stack, phase) ->
                 phase != null ? phase.name() : "UNKNOWN");
 
         // custom_model_data string form: reads NBT strings[index]
-        register("custom_model_data_string", (stack, phase) -> {
+        register(Keys.CUSTOM_MODEL_DATA_STRING, (stack, phase) -> {
             if (stack == null) return "";
             NBTTagCompound tag = stack.getTagCompound();
             if (tag == null || !tag.hasKey("CustomModelData", 10)) return "";
@@ -250,33 +309,33 @@ public class ItemPropertyRegistry {
             return list.tagCount() > 0 ? list.getStringTagAt(0) : "";
         });
 
-        register("main_hand", (stack, phase) -> {
+        register(Keys.MAIN_HAND, (stack, phase) -> {
             // 1.7.10 defaults to right hand
             return "right";
         });
 
-        register("context_dimension", (stack, phase) -> {
+        register(Keys.CONTEXT_DIMENSION, (stack, phase) -> {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || mc.theWorld == null) return 0;
             return mc.theWorld.provider.dimensionId;
         });
 
-        register("context_entity_type", (stack, phase) -> {
-            EntityPlayer player = getPlayerSafe();
+        register(Keys.CONTEXT_ENTITY_TYPE, (stack, phase) -> {
+            EntityPlayer player = ItemProperties.getPlayerSafe();
             if (player == null) return "unknown";
             return player.getCommandSenderName();
         });
 
         // block_state — placeholder, returns an empty string
-        register("block_state", (stack, phase) -> "");
+        register(Keys.BLOCK_STATE, (stack, phase) -> "");
 
         // charge_type — crossbow projectile type; 1.7.10 has no crossbow, placeholder
-        register("charge_type", (stack, phase) -> "none");
+        register(Keys.CHARGE_TYPE, (stack, phase) -> "none");
 
         // trim_material — armor trim material, placeholder
-        register("trim_material", (stack, phase) -> "");
+        register(Keys.TRIM_MATERIAL, (stack, phase) -> "");
 
-        register("local_time", (stack, phase) -> {
+        register(Keys.LOCAL_TIME, (stack, phase) -> {
             long time = System.currentTimeMillis() % 86400000L;
             int hours = (int) (time / 3600000L);
             int minutes = (int) ((time % 3600000L) / 60000L);
@@ -284,7 +343,7 @@ public class ItemPropertyRegistry {
         });
 
         // max_damage — supplementary numeric property
-        register("max_damage", (stack, phase) ->
+        register(Keys.MAX_DAMAGE, (stack, phase) ->
                 stack != null ? stack.getMaxDamage() : 0);
     }
 
@@ -349,29 +408,5 @@ public class ItemPropertyRegistry {
             throw new IllegalArgumentException(
                     "ItemPropertyRegistry: " + label + " must not contain ':' (got '" + value + "')");
         }
-    }
-
-    // ==================== Internal utilities ====================
-
-    private static EntityPlayer getPlayerSafe() {
-        Minecraft mc = Minecraft.getMinecraft();
-        return mc != null ? mc.thePlayer : null;
-    }
-
-    /**
-     * Computes the raw elapsed use ticks of the player's item-in-use, matching the vanilla
-     * 1.21.4+ {@code use_duration} semantics; normalization is left to the JSON-side
-     * {@code scale} (bow: 0.05, full draw = 20 ticks).
-     * <p>
-     * In 1.7.10 {@code itemInUseCount} counts down from maxItemUseDuration,
-     * so elapsed = maxDuration - remaining.
-     */
-    private static int computeUseDuration(EntityPlayer player) {
-        ItemStack usingItem = player.getItemInUse();
-        if (usingItem == null) return 0;
-        int maxDuration = usingItem.getMaxItemUseDuration();
-        if (maxDuration <= 0) return 0;
-        int remaining = player.getItemInUseCount();
-        return Math.max(0, maxDuration - remaining);
     }
 }

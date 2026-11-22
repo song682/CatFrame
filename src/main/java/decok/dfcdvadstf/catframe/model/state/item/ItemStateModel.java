@@ -291,8 +291,15 @@ public class ItemStateModel {
     }
 
     /**
-     * Evaluates the decision tree in the GUI phase and collects the baked model parts for the
-     * selected path (for oversized overflow detection).
+     * Evaluates the decision tree in the GUI phase and collects the baked model parts of the
+     * path it selects (empty when the tree resolves no model). Parts are fetched through the
+     * central bake cache with no rotation, matching the GUI render lookup.
+     * <p>
+     * This is <em>not</em> what enables oversized GUI rendering: that is a data-driven flag
+     * ({@code oversized_in_gui} in the {@code items/} root metadata, collected by
+     * {@code ModelManagerDataLoader} into {@code ModelRegistry.oversizedItems} and queried via
+     * {@code ModelRegistry.isOversizedInGui(Item)}) which routes the item to the PiP channel.
+     * This method only exposes the resolved geometry for callers that need to inspect it.
      */
     public List<BlockStateModelPart> collectGuiModelParts(ItemStack stack) {
         Map<String, Comparable<?>> props = ItemProperties.buildProperties(stack, RenderPhase.ITEM_GUI);

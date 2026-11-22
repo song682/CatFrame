@@ -5,15 +5,12 @@ import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.CatFrameConfig;
 import decok.dfcdvadstf.catframe.adapter.vanilla.model.ChunkProbeCache;
-import decok.dfcdvadstf.catframe.core.Direction;
 import decok.dfcdvadstf.catframe.model.BakedModelCache;
 import decok.dfcdvadstf.catframe.model.IBlockStateProvider;
 import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.ModelRegistry;
 import decok.dfcdvadstf.catframe.model.ParticleIconResolver;
 import decok.dfcdvadstf.catframe.model.RenderDispatcher;
-import decok.dfcdvadstf.catframe.model.core.baking.AtlasGuard;
-import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.state.*;
 import decok.dfcdvadstf.catframe.model.state.property.Property;
 import net.minecraft.block.Block;
@@ -487,7 +484,7 @@ public final class ResidentStateModel implements BlockStateModel {
                                                 @Nullable Map<String, String> props) {
         // a world-reading updater (e.g. stairs) produces weighted randomness by position; a pure mapper/def uses the meta seed (preserving prior behavior)
         int seed = (effectiveUpdater() != null)
-                ? (x * 3129871 ^ z * 116129781 ^ y) : (metadata * 31);
+                ? MultipartSelector.positionSeed(x, y, z) : (metadata * 31);
         BlockstateJson.Variant variant = resolveVariant(metadata, target, props, seed);
         if (variant == null || variant.model == null) {
             // Fall back to the meta 0 variant
@@ -546,26 +543,8 @@ public final class ResidentStateModel implements BlockStateModel {
     private BlockStateModelPart collectMultipart(IBlockAccess world, int x, int y, int z,
                                                  BlockstateJson target,
                                                  @Nullable Map<String, String> props) {
-        Map<String, String> matchProps = (props != null) ? props : Collections.emptyMap();
-        List<BakedQuad> allQuads = new ArrayList<>();
-        int seed = x * 3129871 ^ z * 116129781 ^ y;
-
-        for (BlockstateJson.MultipartCase mpc : target.multipart) {
-            boolean applies = (mpc.when == null) || mpc.when.matches(matchProps);
-            if (applies && mpc.apply != null) {
-                BlockstateJson.Variant v = mpc.apply.getVariant(seed);
-                if (v != null && v.model != null) {
-                    String partKey = BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock);
-                    BlockStateModelPart bakedPart = BakedModelCache.INSTANCE.get(partKey);
-                    if (bakedPart != null && !bakedPart.isEmpty()) {
-                        allQuads.addAll(bakedPart.getAllQuads());
-                    }
-                }
-            }
-        }
-
-        if (allQuads.isEmpty()) return BlockStateModelPart.empty();
-        return BlockStateModelPart.fromQuads(allQuads);
+        // Shared flat merge (condition matching + bake-cache lookup) — see MultipartSelector
+        return MultipartSelector.mergeFlat(target.multipart, props, MultipartSelector.positionSeed(x, y, z));
     }
 
     // ==================== Connection multipart (pane, face-map merge + AtlasGuard) ====================
@@ -575,7 +554,6 @@ public final class ResidentStateModel implements BlockStateModel {
                                                            @Nullable Map<String, String> props) {
         if (target.multipart == null) return BlockStateModelPart.empty();
         Map<String, String> matchProps = (props != null) ? props : Collections.emptyMap();
-        int seed = x * 3129871 ^ z * 116129781 ^ y;
 
         if (CatFrameConfig.shouldLogDebug()) {
             CatFrame.logger.info("[ResidentPane] block={} props={} cases={}",
@@ -583,35 +561,9 @@ public final class ResidentStateModel implements BlockStateModel {
                     target.multipart.size());
         }
 
-        Map<Direction, List<BakedQuad>> mergedFace = new EnumMap<>(Direction.class);
-        List<BakedQuad> mergedGeneral = new ArrayList<>();
-
-        for (BlockstateJson.MultipartCase mpc : target.multipart) {
-            boolean applies = (mpc.when == null) || mpc.when.matches(matchProps);
-            if (applies && mpc.apply != null) {
-                BlockstateJson.Variant v = mpc.apply.getVariant(seed);
-                if (v != null && v.model != null) {
-                    // Route through the central bake cache (same resolve→bake pipeline and
-                    // iconMap source as ModelBaker.bake, which never caches by contract);
-                    // the atlas gate still applies per part, so missingno replacement is unchanged.
-                    BlockStateModelPart part = AtlasGuard.gate(
-                            BakedModelCache.INSTANCE.get(
-                                    BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock)), v.model);
-                    if (part != null) {
-                        for (Direction dir : Direction.values()) {
-                            mergedFace.computeIfAbsent(dir, k -> new ArrayList<>())
-                                    .addAll(part.getQuads(dir));
-                        }
-                        mergedGeneral.addAll(part.getGeneralQuads());
-                    }
-                }
-            }
-        }
-
-        if (mergedGeneral.isEmpty() && mergedFace.isEmpty()) {
-            return BlockStateModelPart.empty();
-        }
-        return BlockStateModelPart.fromFaceMap(mergedFace, mergedGeneral);
+        // Shared face-preserving merge (AtlasGuard + per-Direction bucketing) — see MultipartSelector
+        return MultipartSelector.mergeByFace(target.multipart, matchProps,
+                MultipartSelector.positionSeed(x, y, z));
     }
 
     // ==================== Helpers ====================

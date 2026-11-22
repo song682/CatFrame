@@ -2,7 +2,6 @@ package decok.dfcdvadstf.catframe.model;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
 import decok.dfcdvadstf.catframe.model.render.UniformRenderPipeline;
 import decok.dfcdvadstf.catframe.model.render.extension.BlockDestroyExtension;
@@ -167,7 +166,7 @@ public class RenderDispatcher {
             if (entry == null) entry = bs.variants.get("normal");
             if (entry == null) return null;
 
-            int seed = x * 3129871 ^ z * 116129781 ^ y;
+            int seed = MultipartSelector.positionSeed(x, y, z);
             BlockstateJson.Variant variant = entry.getVariant(seed);
             if (variant == null || variant.model == null) return null;
 
@@ -186,26 +185,11 @@ public class RenderDispatcher {
             // Convert CatBlockState to property map for multipart condition matching
             Map<String, String> propMap = propsFromCatState(catState);
 
-            java.util.List<BakedQuad> allQuads = new java.util.ArrayList<>();
-            int seed = x * 3129871 ^ z * 116129781 ^ y;
-
-            for (BlockstateJson.MultipartCase mpc : bs.multipart) {
-                boolean applies = (mpc.when == null) || mpc.when.matches(propMap);
-                if (applies && mpc.apply != null) {
-                    BlockstateJson.Variant v = mpc.apply.getVariant(seed);
-                    if (v != null && v.model != null) {
-                        // [C1] Go through BakedModelCache
-                        String partKey = BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock);
-                        BlockStateModelPart bakedPart = BakedModelCache.INSTANCE.get(partKey);
-                        if (bakedPart != null && !bakedPart.isEmpty()) {
-                            allQuads.addAll(bakedPart.getAllQuads());
-                        }
-                    }
-                }
-            }
-
-            if (allQuads.isEmpty()) return null;
-            return new ResolvedModel(BlockStateModelPart.fromQuads(allQuads), 0,
+            // Shared flat merge (condition matching + bake-cache lookup) — see MultipartSelector
+            BlockStateModelPart merged = MultipartSelector.mergeFlat(bs.multipart, propMap,
+                    MultipartSelector.positionSeed(x, y, z));
+            if (merged.isEmpty()) return null;
+            return new ResolvedModel(merged, 0,
                     propMap.isEmpty() ? null : Collections.unmodifiableMap(propMap));
         }
 
@@ -258,7 +242,7 @@ public class RenderDispatcher {
             if (entry == null) return null;
 
             // Use position-based seed for weighted random
-            int seed = x * 3129871 ^ z * 116129781 ^ y;
+            int seed = MultipartSelector.positionSeed(x, y, z);
             BlockstateJson.Variant variant = entry.getVariant(seed);
             if (variant == null || variant.model == null) return null;
 
@@ -270,27 +254,11 @@ public class RenderDispatcher {
             return new ResolvedModel(part, 0, exposed);
 
         } else if (bs.multipart != null) {
-            // Multipart: combine all matching parts
-            List<BakedQuad> allQuads = new ArrayList<>();
-            int seed = x * 3129871 ^ z * 116129781 ^ y;
-
-            for (BlockstateJson.MultipartCase mpc : bs.multipart) {
-                boolean applies = (mpc.when == null) || mpc.when.matches(properties);
-                if (applies && mpc.apply != null) {
-                    BlockstateJson.Variant v = mpc.apply.getVariant(seed);
-                    if (v != null && v.model != null) {
-                        // [C1] Go through BakedModelCache
-                        String partKey = BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock);
-                        BlockStateModelPart bakedPart = BakedModelCache.INSTANCE.get(partKey);
-                        if (bakedPart != null && !bakedPart.isEmpty()) {
-                            allQuads.addAll(bakedPart.getAllQuads());
-                        }
-                    }
-                }
-            }
-
-            if (allQuads.isEmpty()) return null;
-            return new ResolvedModel(BlockStateModelPart.fromQuads(allQuads), 0, exposed);
+            // Multipart: combine all matching parts (shared flat merge)
+            BlockStateModelPart merged = MultipartSelector.mergeFlat(bs.multipart, properties,
+                    MultipartSelector.positionSeed(x, y, z));
+            if (merged.isEmpty()) return null;
+            return new ResolvedModel(merged, 0, exposed);
         }
 
         return null;

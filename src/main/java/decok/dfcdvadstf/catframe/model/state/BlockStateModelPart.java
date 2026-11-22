@@ -132,16 +132,6 @@ public class BlockStateModelPart {
         return partDisplay;
     }
 
-    /**
-     * Creates a new BlockStateModelPart replacing the existing display with the given display.
-     * Returns this when the display is the same as the current one (avoiding unnecessary allocation).
-     */
-    public BlockStateModelPart withDisplay(@Nullable Map<String, ModelJson.DisplayTransform> display) {
-        if (display == this.partDisplay) return this;
-        if (display != null && display.equals(this.partDisplay)) return this;
-        return new BlockStateModelPart(faceQuads, generalQuads, display, particleSlotIcon);
-    }
-
     // ==================== Queries ====================
 
     /**
@@ -309,32 +299,6 @@ public class BlockStateModelPart {
     }
 
     // ==================== Added (mirroring 26.1.2) ====================
-
-    /**
-     * Whether ambient occlusion is enabled.
-     * <p>
-     * Iterates over all quads checking the ambientOcclusion field.
-     * If any quad's ambientOcclusion is not {@code false}, AO is considered enabled.
-     *
-     * @return true = ambient occlusion enabled
-     */
-    public boolean useAmbientOcclusion() {
-        // Check directional quads
-        for (List<BakedQuad> list : faceQuads.values()) {
-            for (BakedQuad q : list) {
-                if (q.ambientOcclusion != Boolean.FALSE) {
-                    return true;
-                }
-            }
-        }
-        // Check non-directional quads
-        for (BakedQuad q : generalQuads) {
-            if (q.ambientOcclusion != Boolean.FALSE) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     /**
      * Particle texture captured from the model's textures.particle slot at bake time.

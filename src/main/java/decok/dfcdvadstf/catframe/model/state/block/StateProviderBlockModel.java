@@ -1,15 +1,14 @@
 package decok.dfcdvadstf.catframe.model.state.block;
 
-import decok.dfcdvadstf.catframe.core.Direction;
 import decok.dfcdvadstf.catframe.model.BakedModelCache;
 import decok.dfcdvadstf.catframe.model.IBlockStateProvider;
 import decok.dfcdvadstf.catframe.model.ParticleIconResolver;
 import decok.dfcdvadstf.catframe.model.RenderDispatcher;
 import decok.dfcdvadstf.catframe.model.core.baking.AtlasGuard;
-import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
+import decok.dfcdvadstf.catframe.model.state.MultipartSelector;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
@@ -60,7 +59,7 @@ public class StateProviderBlockModel implements BlockStateModel {
             if (entry == null) entry = blockstate.variants.get("normal");
             if (entry == null) return new BlockStateModel.CollectedPart(BlockStateModelPart.empty(), null);
 
-            int seed = x * 3129871 ^ z * 116129781 ^ y;
+            int seed = MultipartSelector.positionSeed(x, y, z);
             BlockstateJson.Variant variant = entry.getVariant(seed);
             if (variant == null || variant.model == null) return new BlockStateModel.CollectedPart(BlockStateModelPart.empty(), null);
 
@@ -73,38 +72,10 @@ public class StateProviderBlockModel implements BlockStateModel {
             if (part == null || part.isEmpty()) return new BlockStateModel.CollectedPart(BlockStateModelPart.empty(), null);
 
         } else if (blockstate.multipart != null) {
-            // Multipart: merge all matching parts
-            Map<Direction, java.util.List<JsonModelBake.BakedQuad>> mergedFace
-                    = new java.util.EnumMap<>(Direction.class);
-            java.util.List<JsonModelBake.BakedQuad> mergedGeneral = new java.util.ArrayList<>();
-
-            // Position-based seed for weighted-random variant selection (aligned with the
-            // variants branch above and ResidentStateModel/RenderDispatcher multipart paths).
-            int seed = x * 3129871 ^ z * 116129781 ^ y;
-            for (BlockstateJson.MultipartCase mpc : blockstate.multipart) {
-                boolean applies = (mpc.when == null) || mpc.when.matches(properties);
-                if (applies && mpc.apply != null) {
-                    BlockstateJson.Variant v = mpc.apply.getVariant(seed);
-                    if (v != null && v.model != null) {
-                        BlockStateModelPart subPart = AtlasGuard.gate(
-                                BakedModelCache.INSTANCE.get(
-                                        BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock)), v.model);
-                        if (subPart != null) {
-                            for (Direction dir : Direction.values()) {
-                                mergedFace.computeIfAbsent(dir, k -> new java.util.ArrayList<>())
-                                        .addAll(subPart.getQuads(dir));
-                            }
-                            mergedGeneral.addAll(subPart.getGeneralQuads());
-                        }
-                    }
-                }
-            }
-
-            if (!mergedGeneral.isEmpty() || !mergedFace.isEmpty()) {
-                part = BlockStateModelPart.fromFaceMap(mergedFace, mergedGeneral);
-            } else {
-                return new BlockStateModel.CollectedPart(BlockStateModelPart.empty(), null);
-            }
+            // Multipart: merge all matching parts (shared face-preserving merge)
+            part = MultipartSelector.mergeByFace(blockstate.multipart, properties,
+                    MultipartSelector.positionSeed(x, y, z));
+            if (part.isEmpty()) return new BlockStateModel.CollectedPart(BlockStateModelPart.empty(), null);
         } else {
             return new BlockStateModel.CollectedPart(BlockStateModelPart.empty(), null);
         }

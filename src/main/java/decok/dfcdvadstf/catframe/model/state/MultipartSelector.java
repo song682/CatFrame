@@ -1,8 +1,13 @@
 package decok.dfcdvadstf.catframe.model.state;
 
+import decok.dfcdvadstf.catframe.core.Direction;
+import decok.dfcdvadstf.catframe.model.BakedModelCache;
+import decok.dfcdvadstf.catframe.model.core.baking.AtlasGuard;
+import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
 import decok.dfcdvadstf.catframe.model.state.property.Property;
 
+import javax.annotation.Nullable;
 import java.util.*;
 
 /**
@@ -58,18 +63,113 @@ public class MultipartSelector {
 
         List<BlockstateJson.Variant> result = new ArrayList<>();
         for (BlockstateJson.MultipartCase mpc : cases) {
-            boolean applies = (mpc.when == null) || mpc.when.matches(properties);
-            if (applies && mpc.apply != null) {
-                // Resolve variant from VariantEntry (use seed 0 for deterministic cached selection)
-                BlockstateJson.Variant v = mpc.apply.getVariant(0);
-                if (v != null && v.model != null) {
-                    result.add(v);
-                }
+            // Resolve variant from VariantEntry (use seed 0 for deterministic cached selection)
+            BlockstateJson.Variant v = selectVariant(mpc, properties, 0);
+            if (v != null) {
+                result.add(v);
             }
         }
 
         cache.put(cacheKey, Collections.unmodifiableList(result));
         return result;
+    }
+
+    // ==================== Shared merging collectors (single source of truth) ====================
+
+    /**
+     * Position-derived seed used by every blockstate path for weighted-variant selection.
+     * Mirrors the vanilla block-position hash layout and must stay identical across all
+     * callers, otherwise the resolved variant of a weighted {@code VariantEntry} would
+     * differ per render path.
+     */
+    public static int positionSeed(int x, int y, int z) {
+        return x * 3129871 ^ z * 116129781 ^ y;
+    }
+
+    /**
+     * Evaluate a single multipart case: condition match, then variant resolution.
+     *
+     * @return the variant to apply, or {@code null} when the case does not apply or
+     *         carries no resolvable model
+     */
+    @Nullable
+    private static BlockstateJson.Variant selectVariant(BlockstateJson.MultipartCase mpc,
+                                                        Map<String, String> props, int seed) {
+        if (mpc.when != null && !mpc.when.matches(props)) return null;
+        if (mpc.apply == null) return null;
+        BlockstateJson.Variant v = mpc.apply.getVariant(seed);
+        return (v != null && v.model != null) ? v : null;
+    }
+
+    /**
+     * Flat merge: collect every matching case into a single general-quad list.
+     * <p>
+     * Used by the plain multipart paths (world render dispatch and the non-connection
+     * {@code ResidentStateModel} lane). Sub-parts are taken from the central bake cache
+     * without an atlas gate, and empty sub-parts are dropped, so the merged result may be
+     * empty when no case produced geometry — callers treat {@link BlockStateModelPart#isEmpty()}
+     * as "nothing to render".
+     *
+     * @param cases the multipart condition list (never null)
+     * @param props property mapping for condition matching, null treated as empty
+     * @param seed  position seed for weighted variant selection
+     * @return merged part, {@link BlockStateModelPart#empty()} when nothing matched
+     */
+    public static BlockStateModelPart mergeFlat(List<BlockstateJson.MultipartCase> cases,
+                                                @Nullable Map<String, String> props, int seed) {
+        Map<String, String> matchProps = (props != null) ? props : Collections.<String, String>emptyMap();
+        List<BakedQuad> allQuads = new ArrayList<>();
+        for (BlockstateJson.MultipartCase mpc : cases) {
+            BlockstateJson.Variant v = selectVariant(mpc, matchProps, seed);
+            if (v == null) continue;
+            // [C1] Go through BakedModelCache (thread-safe + lazy bake)
+            BlockStateModelPart bakedPart = BakedModelCache.INSTANCE.get(
+                    BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock));
+            if (bakedPart != null && !bakedPart.isEmpty()) {
+                allQuads.addAll(bakedPart.getAllQuads());
+            }
+        }
+        if (allQuads.isEmpty()) return BlockStateModelPart.empty();
+        return BlockStateModelPart.fromQuads(allQuads);
+    }
+
+    /**
+     * Face-preserving merge: keep per-{@link Direction} bucketing instead of flattening,
+     * and route each sub-part through the atlas gate.
+     * <p>
+     * Used by the connection/pane multipart paths ({@link StateProviderBlockModel} and the
+     * connection lane of {@code ResidentStateModel}), where the face map must survive the
+     * merge so that cullfaces and per-direction still render like the vanilla pane/fence model.
+     *
+     * @param cases the multipart condition list (never null)
+     * @param props property mapping for condition matching, null treated as empty
+     * @param seed  position seed for weighted variant selection
+     * @return merged part, {@link BlockStateModelPart#empty()} when nothing matched
+     */
+    public static BlockStateModelPart mergeByFace(List<BlockstateJson.MultipartCase> cases,
+                                                  @Nullable Map<String, String> props, int seed) {
+        Map<String, String> matchProps = (props != null) ? props : Collections.<String, String>emptyMap();
+        Map<Direction, List<BakedQuad>> mergedFace = new EnumMap<>(Direction.class);
+        List<BakedQuad> mergedGeneral = new ArrayList<>();
+
+        for (BlockstateJson.MultipartCase mpc : cases) {
+            BlockstateJson.Variant v = selectVariant(mpc, matchProps, seed);
+            if (v == null) continue;
+            // Route through the central bake cache so rotations take effect; the atlas gate
+            // still applies per part, so missingno replacement is unchanged.
+            BlockStateModelPart part = AtlasGuard.gate(
+                    BakedModelCache.INSTANCE.get(
+                            BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock)), v.model);
+            if (part == null) continue;
+            for (Direction dir : Direction.values()) {
+                mergedFace.computeIfAbsent(dir, k -> new ArrayList<>())
+                        .addAll(part.getQuads(dir));
+            }
+            mergedGeneral.addAll(part.getGeneralQuads());
+        }
+
+        if (mergedGeneral.isEmpty() && mergedFace.isEmpty()) return BlockStateModelPart.empty();
+        return BlockStateModelPart.fromFaceMap(mergedFace, mergedGeneral);
     }
 
     /**

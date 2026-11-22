@@ -33,18 +33,24 @@ import java.util.Map;
 public class ItemProperties {
 
     // ==================== Predefined item properties ====================
+    // Names are the canonical JSON keys held in ItemPropertyRegistry.Keys, so a typed
+    // constant and its registered provider can never drift apart.
 
     /** Whether the item is being used (drawing a bow, eating, etc.). Only valid during hand render phases. */
-    public static final BooleanProperty USING_ITEM = BooleanProperty.create("using_item");
+    public static final BooleanProperty USING_ITEM =
+            BooleanProperty.create(ItemPropertyRegistry.Keys.USING_ITEM);
 
     /** Item damage value (metadata). */
-    public static final IntegerProperty DAMAGE = IntegerProperty.create("damage", 0, 32767);
+    public static final IntegerProperty DAMAGE =
+            IntegerProperty.create(ItemPropertyRegistry.Keys.DAMAGE, 0, 32767);
 
     /** Item max damage value (durability). */
-    public static final IntegerProperty MAX_DAMAGE = IntegerProperty.create("max_damage", 0, 32767);
+    public static final IntegerProperty MAX_DAMAGE =
+            IntegerProperty.create(ItemPropertyRegistry.Keys.MAX_DAMAGE, 0, 32767);
 
     /** Elapsed use ticks (consistent with vanilla 1.21.4+ use_duration semantics). Used by the range_dispatch decision tree node. */
-    public static final IntegerProperty USE_DURATION = IntegerProperty.create("use_duration", 0, 72000);
+    public static final IntegerProperty USE_DURATION =
+            IntegerProperty.create(ItemPropertyRegistry.Keys.USE_DURATION, 0, 72000);
 
     /**
      * Current render phase. Used for display context model switching (such as the spyglass/Bluey doll).
@@ -52,7 +58,7 @@ public class ItemProperties {
      * The value is a {@link RenderPhase} enum; JSON matches by enum name (e.g. "ITEM_HAND_FIRST_PERSON").
      */
     public static final EnumProperty<RenderPhase> DISPLAY_CONTEXT =
-            EnumProperty.create("display_context", RenderPhase.class);
+            EnumProperty.create(ItemPropertyRegistry.Keys.DISPLAY_CONTEXT, RenderPhase.class);
 
     // ==================== Runtime property set construction ====================
 
@@ -73,45 +79,28 @@ public class ItemProperties {
         return new LazyPropertyMap(ItemPropertyRegistry.getAll(), stack, phase);
     }
 
-    /**
-     * Writes a property value into the runtime property set, providing both the namespaceless and
-     * the {@code minecraft:}-prefixed key.
-     */
-    private static <T extends Comparable<T>> void putProperty(Map<String, Comparable<?>> props,
-                                                               Property<T> property, T value) {
-        String name = property.getName();
-        props.put(name, value);
-        if (!name.contains(":")) {
-            props.put("minecraft:" + name, value);
-        }
-    }
-
     // ==================== Internal utilities ====================
+    // Shared with {@link ItemPropertyRegistry} (same package): the registry owns the
+    // registration/lookup side, the actual computation lives here.
 
     /**
-     * Determines whether this is a hand render phase (requires checking the using state).
+     * Safely gets the client player, null before the client instance exists
+     * (dedicated server / early init).
      */
-    private static boolean isHandPhase(RenderPhase phase) {
-        return phase == RenderPhase.ITEM_HAND_FIRST_PERSON
-                || phase == RenderPhase.ITEM_HAND_THIRD_PERSON;
-    }
-
-    /**
-     * Safely gets the client player.
-     */
-    private static EntityPlayer getPlayerSafe() {
+    static EntityPlayer getPlayerSafe() {
         Minecraft mc = Minecraft.getMinecraft();
         return mc != null ? mc.thePlayer : null;
     }
 
     /**
-     * Computes the raw elapsed use ticks of the player's item-in-use.
+     * Computes the raw elapsed use ticks of the player's item-in-use, matching the vanilla
+     * 1.21.4+ {@code use_duration} semantics; normalization is left to the JSON-side
+     * {@code scale} (bow: 0.05, full draw = 20 ticks).
      * <p>
-     * In 1.7.10 {@code EntityPlayer.itemInUseCount} is the remaining use ticks (counting down),
-     * so elapsed ticks = maxItemUseDuration - itemInUseCount;
-     * normalization is performed by the JSON-side {@code scale}.
+     * In 1.7.10 {@code itemInUseCount} counts down from maxItemUseDuration,
+     * so elapsed = maxDuration - remaining.
      */
-    private static int computeUseDuration(EntityPlayer player) {
+    static int computeUseDuration(EntityPlayer player) {
         ItemStack usingItem = player.getItemInUse();
         if (usingItem == null) return 0;
         int maxDuration = usingItem.getMaxItemUseDuration();

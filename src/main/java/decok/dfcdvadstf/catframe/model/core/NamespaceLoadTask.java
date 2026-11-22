@@ -9,6 +9,7 @@ import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
 import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateRoot;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 
@@ -131,8 +132,9 @@ public class NamespaceLoadTask {
             // (pure reference-only state definitions), load them by value as well
             if (mappings.state_mapping) {
                 for (String ref : mappings.blocks.values()) {
-                    String refName = ref.contains(":") ? ref.substring(ref.indexOf(':') + 1) : ref;
-                    String refNs = ref.contains(":") ? ref.substring(0, ref.indexOf(':')) : namespace;
+                    String[] segments = ResourceIds.split(namespace, ref);
+                    String refName = segments[1];
+                    String refNs = segments[0];
                     // Cross-namespace refs are handled by the target namespace's own load task
                     if (!refNs.equals(namespace) || localBlockstates.containsKey(refName)) continue;
                     BlockstateJson bs = loadSingleBlockstate(namespace, refName, blockTextures);
@@ -149,9 +151,9 @@ public class NamespaceLoadTask {
             if (obj == null) continue;
             String registryName = Block.blockRegistry.getNameForObject(obj);
             if (registryName == null) continue;
-            String ns = registryName.contains(":") ? registryName.substring(0, registryName.indexOf(':')) : "minecraft";
+            String ns = ResourceIds.namespace(registryName);
             if (!ns.equals(namespace)) continue;
-            String name = registryName.contains(":") ? registryName.substring(registryName.indexOf(':') + 1) : registryName;
+            String name = ResourceIds.path(registryName);
             if (localBlockstates.containsKey(name)) continue;
             BlockstateJson bs = loadSingleBlockstate(namespace, name, blockTextures);
             if (bs != null) localBlockstates.put(name, bs);
@@ -199,25 +201,27 @@ public class NamespaceLoadTask {
             if (obj == null) continue;
             String registryName = Item.itemRegistry.getNameForObject(obj);
             if (registryName == null) continue;
-            String ns = registryName.contains(":") ? registryName.substring(0, registryName.indexOf(':')) : "minecraft";
+            String ns = ResourceIds.namespace(registryName);
             if (!ns.equals(namespace)) continue;
-            String name = registryName.contains(":") ? registryName.substring(registryName.indexOf(':') + 1) : registryName;
-            itemNames.add(name);
+            itemNames.add(ResourceIds.path(registryName));
         }
 
         // 2. Supplement: infer from the items field of model_mappings (covers items not registered in the Item registry)
         if (mappings != null && mappings.items != null) {
             for (String key : mappings.items.keySet()) {
-                String itemName = key.contains(":") ? key.split(":")[0] : key;
-                itemNames.add(itemName);
+                // A qualified key names that item's own namespace; the scan here only covers
+                // items/{name}.json of this namespace, cross-namespace keys belong to their own task.
+                String[] id = ResourceIds.split(namespace, key);
+                if (!id[0].equals(namespace)) continue;
+                itemNames.add(id[1]);
             }
             // state_mapping mode: also add referenced ItemState tree names as candidates so
             // reference-only items/{name}.json get loaded (cross-ns refs handled by that namespace)
             if (mappings.state_mapping) {
                 for (String ref : mappings.items.values()) {
-                    String refNs = ref.contains(":") ? ref.substring(0, ref.indexOf(':')) : namespace;
-                    if (!refNs.equals(namespace)) continue;
-                    itemNames.add(ref.contains(":") ? ref.substring(ref.indexOf(':') + 1) : ref);
+                    String[] segments = ResourceIds.split(namespace, ref);
+                    if (!segments[0].equals(namespace)) continue;
+                    itemNames.add(segments[1]);
                 }
             }
         }
@@ -249,11 +253,7 @@ public class NamespaceLoadTask {
                             for (String tex : modelTextures) {
                                 // Extract the path part after the namespace for the prefix check
                                 // e.g. "minecraft:block/sapling_oak" → "block/sapling_oak"
-                                String pathPart = tex;
-                                int colon = tex.indexOf(':');
-                                if (colon >= 0) {
-                                    pathPart = tex.substring(colon + 1);
-                                }
+                                String pathPart = ResourceIds.path(tex);
                                 if (pathPart.startsWith("block/") || pathPart.startsWith("blocks/")) {
                                     localBlockTextures.add(tex);
                                 } else {

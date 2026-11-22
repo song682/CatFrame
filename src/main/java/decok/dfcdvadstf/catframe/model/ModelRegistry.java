@@ -8,6 +8,7 @@ import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 
@@ -59,11 +60,11 @@ public class ModelRegistry {
      * item model system has no "fall back to vanilla" path; item either has an explicit model
      * or renders MissingNo. Use {@link #hasItemModel} to check if item is in CatFrame pipeline.
      */
-        public static ItemStateModel getRegisteredItemModel(Item item) {
-            if (item == null) return MISSING_MODEL;
-            ItemStateModel model = registeredItemModels.get(item);
-            return model != null ? model : MISSING_MODEL;
-        }
+    public static ItemStateModel getRegisteredItemModel(Item item) {
+        if (item == null) return MISSING_MODEL;
+        ItemStateModel model = registeredItemModels.get(item);
+        return model != null ? model : MISSING_MODEL;
+    }
 
     /**
      * Read item's {@code ITEM_MODEL} component override value (per-item default prototype).
@@ -73,10 +74,10 @@ public class ModelRegistry {
      *
      * @return model mapping ID, or {@code null} if component not set
      */
-        public static String getItemModelOverride(Item item) {
-            if (item == null) return null;
-            return DataComponents.getDefaults(item).get(DataComponents.ITEM_MODEL);
-        }
+    public static String getItemModelOverride(Item item) {
+        if (item == null) return null;
+        return DataComponents.getDefaults(item).get(DataComponents.ITEM_MODEL);
+    }
 
     /**
      * Resolve item's {@code ITEM_MODEL} component override into a renderable item model.
@@ -87,79 +88,72 @@ public class ModelRegistry {
      *
      * @return override model; {@code null} if {@code ITEM_MODEL} component not set
      */
-        public static ItemStateModel resolveItemModelOverride(Item item) {
-            String modelId = getItemModelOverride(item);
-            if (modelId == null) return null;
+    public static ItemStateModel resolveItemModelOverride(Item item) {
+        String modelId = getItemModelOverride(item);
+        if (modelId == null) return null;
 
-            String namespace;
-            String path;
-            int sep = modelId.indexOf(':');
-            if (sep >= 0) {
-                namespace = modelId.substring(0, sep);
-                path = modelId.substring(sep + 1);
-            } else {
-                namespace = "minecraft";
-                path = modelId;
-            }
+        String[] segments = ResourceIds.split(ResourceIds.MINECRAFT, modelId);
+        String namespace = segments[0];
+        String path = segments[1];
 
-            Map<String, ItemStateNode> nsStates = ModelManagerDataLoader.loadedItemStates.get(namespace);
-            ItemStateNode node = nsStates != null ? nsStates.get(path) : null;
-            if (node != null) {
-                return new ItemStateModel(node);
-            }
-            // Value present but unresolvable → missing model (builtin/missing)
-            return new ItemStateModel("builtin/missing");
+        Map<String, ItemStateNode> nsStates = ModelManagerDataLoader.loadedItemStates.get(namespace);
+        ItemStateNode node = nsStates != null ? nsStates.get(path) : null;
+        if (node != null) {
+            return new ItemStateModel(node);
         }
-
-        /**
-         * Check if an item opts into oversized GUI rendering ({@code oversized_in_gui=true}).
-         * <p>
-         * When true, {@code GuiGraphicsExtractor.item()} routes the stack to the PiP
-         * oversized channel (natural size, no slot scissor, no clamp).
-         */
-        public static boolean isOversizedInGui(Item item) {
-            return item != null && oversizedItems.contains(item);
-        }
-
-        /**
-         * Check if a block has a JSON model override (either registered model or dynamic state-provider)
-         */
-        public static boolean hasModel(Block block) {
-            return registeredBlockModels.containsKey(block)
-                    || ModelManagerDataLoader.stateBlockData.containsKey(block);
-        }
-
-        /**
-         * Check if an item has a JSON model override
-         */
-        public static boolean hasItemModel(Item item) {
-            return registeredItemModels.containsKey(item);
-        }
-
-        // ==================== BlockStateDefinition API (v0.3.0) ====================
-
-        /**
-         * Register a type-safe BlockStateDefinition for a block. This enables property-based
-         * model dispatch using CatBlockState instead of raw String maps.
-         *
-         * @param block the block
-         * @param def   the BlockStateDefinition defining typed properties
-         */
-        public static void registerStateDefinition(Block block, BlockStateDefinition<?> def) {
-            blockStateDefinitions.put(block, def);
-        }
-
-        /**
-         * Check if a block has a registered BlockStateDefinition.
-         */
-        public static boolean hasStateDefinition(Block block) {
-            return blockStateDefinitions.containsKey(block);
-        }
-
-        /**
-         * Get the registered BlockStateDefinition for a block, or null.
-         */
-        public static BlockStateDefinition<?> getStateDefinition(Block block) {
-            return blockStateDefinitions.get(block);
-        }
+        // Value present but unresolvable → missing model (builtin/missing)
+        return new ItemStateModel("builtin/missing");
     }
+
+    /**
+     * Check if an item opts into oversized GUI rendering ({@code oversized_in_gui=true}).
+     * <p>
+     * When true, {@code GuiGraphicsExtractor.item()} routes the stack to the PiP
+     * oversized channel (natural size, no slot scissor, no clamp).
+     */
+    public static boolean isOversizedInGui(Item item) {
+        return item != null && oversizedItems.contains(item);
+    }
+
+    /**
+     * Check if a block has a JSON model override (either registered model or dynamic state-provider)
+     */
+    public static boolean hasModel(Block block) {
+        return registeredBlockModels.containsKey(block)
+                || ModelManagerDataLoader.stateBlockData.containsKey(block);
+    }
+
+    /**
+     * Check if an item has a JSON model override
+     */
+    public static boolean hasItemModel(Item item) {
+        return registeredItemModels.containsKey(item);
+    }
+
+    // ==================== BlockStateDefinition API (v0.3.0) ====================
+
+    /**
+     * Register a type-safe BlockStateDefinition for a block. This enables property-based
+     * model dispatch using CatBlockState instead of raw String maps.
+     *
+     * @param block the block
+     * @param def   the BlockStateDefinition defining typed properties
+     */
+    public static void registerStateDefinition(Block block, BlockStateDefinition<?> def) {
+        blockStateDefinitions.put(block, def);
+    }
+
+    /**
+     * Check if a block has a registered BlockStateDefinition.
+     */
+    public static boolean hasStateDefinition(Block block) {
+        return blockStateDefinitions.containsKey(block);
+    }
+
+    /**
+     * Get the registered BlockStateDefinition for a block, or null.
+     */
+    public static BlockStateDefinition<?> getStateDefinition(Block block) {
+        return blockStateDefinitions.get(block);
+    }
+}

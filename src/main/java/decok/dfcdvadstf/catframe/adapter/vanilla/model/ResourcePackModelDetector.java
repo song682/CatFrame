@@ -1,9 +1,8 @@
 package decok.dfcdvadstf.catframe.adapter.vanilla.model;
 
 import com.google.gson.JsonObject;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
-import cpw.mods.fml.common.gameevent.TickEvent;
 import decok.dfcdvadstf.catframe.CatFrame;
+import decok.dfcdvadstf.catframe.adapter.vanilla.ReloadListenerRegistrar;
 import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.VanillaModelManager;
 import decok.dfcdvadstf.catframe.model.VanillaTextureTracker;
@@ -12,14 +11,12 @@ import decok.dfcdvadstf.catframe.model.core.ModelResolver;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateRoot;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.IReloadableResourceManager;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.resources.IResourceManagerReloadListener;
 import net.minecraft.item.Item;
 import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.common.MinecraftForge;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -37,9 +34,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * version in the top resource pack, which is parsed into {@link ModelJson} / {@link BlockstateJson} for other
  * subsystems to query.
  * <p>
- * Registration fully reuses the deferred-registration pattern of
- * {@link decok.dfcdvadstf.catframe.adapter.vanilla.LanguageReloadListener}: when the resource manager is not ready
- * it registers via a one-shot ClientTick.
+ * Registration fully reuses the shared deferred-registration helper
+ * {@link ReloadListenerRegistrar}: when the resource manager is not ready it registers via a
+ * one-shot ClientTick.
  * <p>
  * Resource-pack override pipeline (scan → merge → re-register):
  * <ul>
@@ -148,12 +145,10 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
             String registryName = net.minecraft.block.Block.blockRegistry.getNameForObject(obj);
             if (registryName == null)
                 continue;
-            String blockNs = registryName.contains(":") ? registryName.substring(0, registryName.indexOf(':'))
-                    : "minecraft";
+            String blockNs = ResourceIds.namespace(registryName);
             if (!blockNs.equals(ns))
                 continue;
-            blockCandidates.add(
-                    registryName.contains(":") ? registryName.substring(registryName.indexOf(':') + 1) : registryName);
+            blockCandidates.add(ResourceIds.path(registryName));
         }
         for (String blockName : blockCandidates) {
             ResourceLocation loc = new ResourceLocation(ns, "blockstates/" + blockName + ".json");
@@ -234,12 +229,10 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
             String registryName = Item.itemRegistry.getNameForObject(obj);
             if (registryName == null)
                 continue;
-            String itemNs = registryName.contains(":") ? registryName.substring(0, registryName.indexOf(':'))
-                    : "minecraft";
+            String itemNs = ResourceIds.namespace(registryName);
             if (!itemNs.equals(ns))
                 continue;
-            candidates.add(
-                    registryName.contains(":") ? registryName.substring(registryName.indexOf(':') + 1) : registryName);
+            candidates.add(ResourceIds.path(registryName));
         }
         if (nsItemStates != null) {
             candidates.addAll(nsItemStates.keySet());
@@ -316,13 +309,9 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
         if (modelPath == null)
             return;
         String ns, path;
-        if (modelPath.contains(":")) {
-            ns = modelPath.substring(0, modelPath.indexOf(':'));
-            path = modelPath.substring(modelPath.indexOf(':') + 1);
-        } else {
-            ns = "minecraft";
-            path = modelPath;
-        }
+        String[] segments = ResourceIds.split(ResourceIds.MINECRAFT, modelPath);
+        ns = segments[0];
+        path = segments[1];
         ResourceLocation loc = new ResourceLocation(ns, "models/" + path + ".json");
         try {
             // Same as blockstate/item: content comparison, ignoring fake mod-fallback layers
@@ -496,19 +485,17 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
 
         // 3. Overlay overrides
         for (Map.Entry<String, BlockstateJson> e : PACK_BLOCKSTATES.entrySet()) {
-            String key = e.getKey();
-            int sep = key.indexOf(':');
-            String ns = key.substring(0, sep);
-            String name = key.substring(sep + 1);
+            String[] segments = ResourceIds.split(ResourceIds.MINECRAFT, e.getKey());
+            String ns = segments[0];
+            String name = segments[1];
             ModelManagerDataLoader.loadedBlockstates
                     .computeIfAbsent(ns, k -> new HashMap<>())
                     .put(name, e.getValue());
         }
         for (Map.Entry<String, ItemStateRoot> e : PACK_ITEM_STATES.entrySet()) {
-            String key = e.getKey();
-            int sep = key.indexOf(':');
-            String ns = key.substring(0, sep);
-            String name = key.substring(sep + 1);
+            String[] segments = ResourceIds.split(ResourceIds.MINECRAFT, e.getKey());
+            String ns = segments[0];
+            String name = segments[1];
             ItemStateRoot root = e.getValue();
             ModelManagerDataLoader.loadedItemStates
                     .computeIfAbsent(ns, k -> new HashMap<>())
@@ -554,72 +541,10 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
 
     /**
      * Registers this listener with the Minecraft resource manager.
-     * Safe to call from mod init - if the resource manager is not ready, registration is deferred via a one-shot Tick.
+     * Safe to call from mod init - if the resource manager is not ready, registration is deferred via a one-shot
+     * Tick; both branches live in {@link ReloadListenerRegistrar}.
      */
     public static void register() {
-        Minecraft mc = Minecraft.getMinecraft();
-        if (mc != null && mc.getResourceManager() instanceof IReloadableResourceManager) {
-            ((IReloadableResourceManager) mc.getResourceManager())
-                    .registerReloadListener(new ResourcePackModelDetector());
-            CatFrame.logger.info("ResourcePackModelDetector: registered with resource manager");
-        } else {
-            CatFrame.logger.debug("ResourcePackModelDetector: resource manager not ready, deferring");
-            MinecraftForge.EVENT_BUS.register(new Object() {
-                @SubscribeEvent
-                public void onClientTick(TickEvent.ClientTickEvent event) {
-                    if (event.phase == TickEvent.Phase.END) {
-                        Minecraft mc2 = Minecraft.getMinecraft();
-                        if (mc2 != null && mc2.getResourceManager() instanceof IReloadableResourceManager) {
-                            ((IReloadableResourceManager) mc2.getResourceManager())
-                                    .registerReloadListener(new ResourcePackModelDetector());
-                            CatFrame.logger.info("ResourcePackModelDetector: registered (deferred)");
-                            MinecraftForge.EVENT_BUS.unregister(this);
-                        }
-                    }
-                }
-            });
-        }
-    }
-
-    // ==================== Query API ====================
-
-    /** Does the top resource pack override the given model? */
-    public static boolean hasModelOverride(String ns, String path) {
-        return PACK_MODEL_PATHS.contains(ns + ":" + path);
-    }
-
-    /** Does the top resource pack override the given blockstate? */
-    public static boolean hasBlockstateOverride(String ns, String blockName) {
-        return PACK_BLOCKSTATE_PATHS.contains(ns + ":" + blockName);
-    }
-
-    /** Gets the top resource pack's model JSON, or null */
-    public static ModelJson getTopModel(String ns, String path) {
-        return PACK_MODELS.get(ns + ":" + path);
-    }
-
-    /** Gets the top resource pack's Blockstate JSON, or null */
-    public static BlockstateJson getTopBlockstate(String ns, String blockName) {
-        return PACK_BLOCKSTATES.get(ns + ":" + blockName);
-    }
-
-    /** Gets all overridden model paths (immutable view, for debugging) */
-    public static Set<String> getOverriddenModelPaths() {
-        return Collections.unmodifiableSet(PACK_MODEL_PATHS);
-    }
-
-    /** Gets all overridden blockstate paths (immutable view, for debugging) */
-    public static Set<String> getOverriddenBlockstatePaths() {
-        return Collections.unmodifiableSet(PACK_BLOCKSTATE_PATHS);
-    }
-
-    /** Does the top resource pack override the model_mappings of the given namespace? */
-    public static boolean hasMappingOverride(String ns) {
-        return PACK_MAPPINGS.containsKey(ns);
-    }
-
-    /** Gets the top resource pack's model_mappings, or null */
-    public static VanillaModelManager.ModelMappings getTopMappings(String ns) {
-        return PACK_MAPPINGS.get(ns);
+        ReloadListenerRegistrar.register(new ResourcePackModelDetector(), "ResourcePackModelDetector");
     }
 }

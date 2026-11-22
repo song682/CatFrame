@@ -2,6 +2,7 @@ package decok.dfcdvadstf.catframe.model.state.property;
 
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemPotion;
@@ -101,8 +102,8 @@ public class ItemPropertyRegistry {
         if (previous != null && previous != provider) {
             CatFrame.logger.warn("ItemPropertyRegistry: property '{}' provider replaced", name);
         }
-        if (!name.contains(":")) {
-            REGISTRY.put("minecraft:" + name, provider);
+        if (!ResourceIds.isQualified(name)) {
+            REGISTRY.put(ResourceIds.qualify(name, ResourceIds.MINECRAFT), provider);
         }
     }
 

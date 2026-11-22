@@ -3,6 +3,7 @@ package decok.dfcdvadstf.catframe.model.core;
 import com.google.gson.Gson;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.VanillaModelManager;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
@@ -107,7 +108,7 @@ public class ModelResolver {
         if (modelPath == null || modelPath.isEmpty() || modelPath.startsWith("builtin/")) {
             return modelPath;
         }
-        return modelPath.indexOf(':') < 0 ? "minecraft:" + modelPath : modelPath;
+        return ResourceIds.qualify(modelPath, ResourceIds.MINECRAFT);
     }
 
     /**
@@ -447,10 +448,10 @@ public class ModelResolver {
             }
 
             // Unqualified texture path -> default to the minecraft namespace
-            if (!value.startsWith("#") && value.indexOf(':') < 0) {
+            if (!value.startsWith("#") && !ResourceIds.isQualified(value)) {
                 CatFrame.logger.debug("[ModelResolver] texture '{}' has no namespace, defaulting to minecraft:{}",
                         value, value);
-                value = "minecraft:" + value;
+                value = ResourceIds.qualify(value, ResourceIds.MINECRAFT);
             }
 
             resolved.put(key, value);
@@ -495,10 +496,9 @@ public class ModelResolver {
             IResourceManager rm = mc.getResourceManager();
             if (rm == null) return null;
 
-            if (modelPath.contains(":")) {
-                String ns = modelPath.substring(0, modelPath.indexOf(':'));
-                String path = modelPath.substring(modelPath.indexOf(':') + 1);
-                return tryLoadFromManager(rm, ns, "models/" + path + ".json");
+            if (ResourceIds.isQualified(modelPath)) {
+                return tryLoadFromManager(rm, ResourceIds.namespace(modelPath),
+                        "models/" + ResourceIds.path(modelPath) + ".json");
             } else {
                 // Bare-path branch. resolve() canonicalizes every path to a qualified key before it
                 // reaches here, so this is retained for direct invocation of the loader only.
@@ -543,10 +543,9 @@ public class ModelResolver {
     private static ModelJson loadFromClasspath(String modelPath) {
         List<String> searchPaths = new ArrayList<>();
 
-        if (modelPath.contains(":")) {
-            String namespace = modelPath.substring(0, modelPath.indexOf(':'));
-            String path = modelPath.substring(modelPath.indexOf(':') + 1);
-            searchPaths.add("/assets/" + namespace + "/models/" + path + ".json");
+        if (ResourceIds.isQualified(modelPath)) {
+            searchPaths.add("/assets/" + ResourceIds.namespace(modelPath) + "/models/"
+                    + ResourceIds.path(modelPath) + ".json");
         } else {
             // Bare-path branch. resolve() canonicalizes every path to a qualified key before it
             // reaches here, so this is retained for direct invocation of the loader only.

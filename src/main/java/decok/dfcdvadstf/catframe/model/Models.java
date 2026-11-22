@@ -9,6 +9,7 @@ import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.BlockStateInheritance;
 import decok.dfcdvadstf.catframe.model.state.IMetadataBlockstateRedirect;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 
 import java.util.LinkedHashMap;
@@ -104,29 +105,15 @@ public final class Models {
         public void register() {
             // Auto inheritance: when no explicit typed def is set, merge base fragments
             // from the class hierarchy; materialize() retries for late-registered bases.
-            if (spec.def == null) {
-                BlockStateInheritance.Inherited inherited = BlockStateInheritance.resolve(spec.block);
-                if (inherited != null) {
-                    applyInherited(spec, inherited);
-                }
-            }
+            applyInheritance(spec);
             SPECS.put(spec.block, spec);
-            if (spec.def != null) {
-                ModelRegistry.registerStateDefinition(spec.block, spec.def);
-            }
-            // Register the redirect here as well: init()'s preload loop only walks
-            // blockstateRedirects — without this, redirect targets (e.g. the 16
-            // per-color stained glass panes) are never preloaded before the atlas
-            // stitch, and lazy loads at render time are already too late.
-            if (spec.redirect != null) {
-                ModelManagerDataLoader.registerBlockstateRedirect(spec.block, spec.redirect);
-            }
+            syncSpec(spec);
         }
     }
 
     // ==================== Materialization ====================
 
-/**
+    /**
      * Apply inheritance resolution to spec (only fill unset fields; explicit config takes priority).
      * <p>
      * Inherited connectionMultipart and fullModel cannot distinguish "explicitly set" from "default",
@@ -148,6 +135,43 @@ public final class Models {
     }
 
     /**
+     * Single entry for the inheritance fallback: resolves the base-class chain for a spec that
+     * carries no explicit typed definition and folds the fragments into it.
+     * <p>
+     * Shared by {@link Spec#register()} and {@link #materialize()} so the two paths cannot drift
+     * apart; the materialize call site re-checks the table because base fragments may be declared
+     * after {@code Spec.register()} ran.
+     *
+     * @return true when the inheritance table contributed fragments
+     */
+    private static boolean applyInheritance(ModelSpec spec) {
+        if (spec.def != null) return false;
+        BlockStateInheritance.Inherited inherited = BlockStateInheritance.resolve(spec.block);
+        if (inherited == null) return false;
+        applyInherited(spec, inherited);
+        return true;
+    }
+
+    /**
+     * Publish a spec's resolved fields into the global tables.
+     * <p>
+     * Both call paths go through the same null guards: an absent state definition or redirect
+     * simply has nothing to register.
+     */
+    private static void syncSpec(ModelSpec spec) {
+        if (spec.def != null) {
+            ModelRegistry.registerStateDefinition(spec.block, spec.def);
+        }
+        // Register the redirect here as well: init()'s preload loop only walks
+        // blockstateRedirects — without this, redirect targets (e.g. the 16
+        // per-color stained glass panes) are never preloaded before the atlas
+        // stitch, and lazy loads at render time are already too late.
+        if (spec.redirect != null) {
+            ModelManagerDataLoader.registerBlockstateRedirect(spec.block, spec.redirect);
+        }
+    }
+
+    /**
      * Materialize all registered specs into resident block models.
      * <p>
      * Called after blockstate JSON loading completes ({@code registerAllModels}).
@@ -160,27 +184,16 @@ public final class Models {
         for (ModelSpec spec : SPECS.values()) {
             // Fallback inheritance resolution: base fragments may be registered after Spec.register()
             // (e.g. mod preInit earlier than CatFrame's internal base class table), catch up here.
-            if (spec.def == null) {
-                BlockStateInheritance.Inherited inherited = BlockStateInheritance.resolve(spec.block);
-                if (inherited != null) {
-                    applyInherited(spec, inherited);
-                    ModelRegistry.registerStateDefinition(spec.block, spec.def);
-                    if (spec.redirect != null) {
-                        ModelManagerDataLoader.registerBlockstateRedirect(spec.block, spec.redirect);
-                    }
-                    CatFrame.logger.info("Models: inherited state definition for {} from base class chain",
-                            Block.blockRegistry.getNameForObject(spec.block));
-                }
+            if (applyInheritance(spec)) {
+                syncSpec(spec);
+                CatFrame.logger.info("Models: inherited state definition for {} from base class chain",
+                        Block.blockRegistry.getNameForObject(spec.block));
             }
             Block block = spec.block;
-            String registryName = Block.blockRegistry.getNameForObject(block);
-            String namespace = "minecraft";
-            String name = registryName;
-            if (registryName != null && registryName.contains(":")) {
-                int c = registryName.indexOf(':');
-                namespace = registryName.substring(0, c);
-                name = registryName.substring(c + 1);
-            }
+            String[] segments = ResourceIds.split(ResourceIds.MINECRAFT,
+                    Block.blockRegistry.getNameForObject(block));
+            String namespace = segments[0];
+            String name = segments[1];
 
             BlockstateJson bs = null;
             Map<String, BlockstateJson> nsMap = ModelManagerDataLoader.loadedBlockstates.get(namespace);

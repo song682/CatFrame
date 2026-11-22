@@ -5,6 +5,7 @@ import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.resources.atlas.AtlasManager;
 import decok.dfcdvadstf.catframe.resources.atlas.Sprite;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -142,8 +143,7 @@ public class TextureSlots {
      */
     private static boolean hasItemsPrefix(@Nullable String name) {
         if (name == null) return false;
-        int colon = name.indexOf(':');
-        String path = colon >= 0 ? name.substring(colon + 1) : name;
+        String path = ResourceIds.path(name);
         return path.startsWith("items/") || path.startsWith("item/");
     }
 
@@ -228,9 +228,8 @@ public class TextureSlots {
      */
     @Nullable
     private static IIcon resolveLate(String texturePath) {
-        int colon = texturePath.indexOf(':');
-        String namespace = colon >= 0 ? texturePath.substring(0, colon) : TextureLocation.DEFAULT_NAMESPACE;
-        String spriteId = colon >= 0 ? texturePath.substring(colon + 1) : texturePath;
+        String namespace = ResourceIds.namespace(texturePath, TextureLocation.DEFAULT_NAMESPACE);
+        String spriteId = ResourceIds.path(texturePath);
         try {
             return TextureLocation.set(namespace, spriteId).build().currentModelIcon();
         } catch (RuntimeException e) {

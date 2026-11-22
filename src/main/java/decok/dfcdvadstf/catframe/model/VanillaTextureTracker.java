@@ -9,6 +9,7 @@ import decok.dfcdvadstf.catframe.model.core.ModelResolver;
 import decok.dfcdvadstf.catframe.model.core.async.AsyncBakePipeline;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
 import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.util.IIcon;
@@ -49,9 +50,8 @@ public class VanillaTextureTracker {
      */
     public static String toVanillaKey(String texturePath, boolean itemAtlas) {
         if (texturePath == null) return null;
-        int colon = texturePath.indexOf(':');
-        String namespace = colon >= 0 ? texturePath.substring(0, colon) : "minecraft";
-        String pathPart = colon >= 0 ? texturePath.substring(colon + 1) : texturePath;
+        String namespace = ResourceIds.namespace(texturePath);
+        String pathPart = ResourceIds.path(texturePath);
         if (pathPart.startsWith("blocks/")) {
             pathPart = pathPart.substring("blocks/".length());
         } else if (pathPart.startsWith("items/")) {
@@ -98,11 +98,7 @@ public class VanillaTextureTracker {
             for (String tex : textures) {
                 // Extract path after namespace for prefix checking
                 // e.g., "minecraft:block/sapling_oak" → pathPart = "block/sapling_oak"
-                String pathPart = tex;
-                int colon = tex.indexOf(':');
-                if (colon >= 0) {
-                    pathPart = tex.substring(colon + 1);
-                }
+                String pathPart = ResourceIds.path(tex);
                 // Block textures belong to block atlas regardless of calling model type
                 // Item models (like items/oak_sapling.json) may reference block textures (layer0: "minecraft:block/sapling_oak")
                 if (pathPart.startsWith("block/") || pathPart.startsWith("blocks/")) {

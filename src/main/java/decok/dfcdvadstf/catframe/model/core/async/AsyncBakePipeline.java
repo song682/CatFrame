@@ -15,6 +15,7 @@ import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
 import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.util.IIcon;
 
 import javax.annotation.Nullable;
@@ -344,7 +345,7 @@ public class AsyncBakePipeline {
             }
         }
 
-        // Collect from the IItemState interface declarations (e.g. dual-model hand paths)
+        // Collect model paths that interface-delivered trees declare (IItemStateProvider.getDeclaredModelPaths)
         for (IItemStateProvider provider : ModelManagerDataLoader.interfaceItemStates.values()) {
             paths.addAll(provider.getDeclaredModelPaths());
         }
@@ -358,7 +359,7 @@ public class AsyncBakePipeline {
      */
     private static String ensureNamespace(String path, String namespace) {
         if (path == null) return namespace + ":";
-        return path.contains(":") ? path : namespace + ":" + path;
+        return ResourceIds.qualify(path, namespace);
     }
 
     private static void collectPathsFromBlockstate(BlockstateJson bs, Set<String> paths, String namespace) {

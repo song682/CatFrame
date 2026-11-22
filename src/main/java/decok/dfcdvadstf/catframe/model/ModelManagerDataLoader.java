@@ -17,6 +17,7 @@ import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateRoot;
 import decok.dfcdvadstf.catframe.model.state.property.ItemPropertyRegistry;
 import decok.dfcdvadstf.catframe.model.state.property.ItemPropertyProvider;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 
@@ -194,7 +195,7 @@ public class ModelManagerDataLoader {
             if (!preloadedRedirectBlocks.add(block)) continue;
             IMetadataBlockstateRedirect redirect = entry.getValue();
             String blockId = Block.blockRegistry.getNameForObject(block);
-            String ns = blockId.contains(":") ? blockId.substring(0, blockId.indexOf(':')) : "minecraft";
+            String ns = ResourceIds.namespace(blockId);
             for (int meta = 0; meta < 16; meta++) {
                 String targetName = redirect.redirect(meta);
                 if (targetName != null) {
@@ -445,9 +446,8 @@ public class ModelManagerDataLoader {
         }
         String blockId = Block.blockRegistry.getNameForObject(block);
         if (blockId == null || blockId.isEmpty()) return null;
-        int colon = blockId.indexOf(':');
-        String derivedNs = colon > 0 ? blockId.substring(0, colon) : "minecraft";
-        String derivedName = colon > 0 ? blockId.substring(colon + 1) : blockId;
+        String derivedNs = ResourceIds.namespace(blockId);
+        String derivedName = ResourceIds.path(blockId);
         return new String[]{
                 namespace == null || namespace.isEmpty() ? derivedNs : namespace,
                 name == null || name.isEmpty() ? derivedName : name
@@ -504,9 +504,8 @@ public class ModelManagerDataLoader {
         }
         String itemId = Item.itemRegistry.getNameForObject(item);
         if (itemId == null || itemId.isEmpty()) return null;
-        int colon = itemId.indexOf(':');
-        String derivedNs = colon > 0 ? itemId.substring(0, colon) : "minecraft";
-        String derivedName = colon > 0 ? itemId.substring(colon + 1) : itemId;
+        String derivedNs = ResourceIds.namespace(itemId);
+        String derivedName = ResourceIds.path(itemId);
         return new String[]{
                 namespace == null || namespace.isEmpty() ? derivedNs : namespace,
                 name == null || name.isEmpty() ? derivedName : name
@@ -551,9 +550,8 @@ public class ModelManagerDataLoader {
         String bindNs = declNs;
         String bindName = declName;
         if (itemId != null && !itemId.isEmpty()) {
-            int colon = itemId.indexOf(':');
-            bindNs = colon > 0 ? itemId.substring(0, colon) : "minecraft";
-            bindName = colon > 0 ? itemId.substring(colon + 1) : itemId;
+            bindNs = ResourceIds.namespace(itemId);
+            bindName = ResourceIds.path(itemId);
         }
 
         // Skip when namespace scan already loaded same resource (declared path == binding key)

@@ -13,6 +13,7 @@ import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import decok.dfcdvadstf.catframe.model.state.item.tint.ItemStateTintBridge;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraftforge.client.MinecraftForgeClient;
@@ -172,23 +173,18 @@ public class VanillaModelManager {
                 if (mappings.blocks != null) {
                     for (Map.Entry<String, String> blockEntry : mappings.blocks.entrySet()) {
                         String key = blockEntry.getKey();
-                        String blockName;
+                        // A mapping key may carry its own "ns:" prefix; when it does the key's namespace
+                        // wins over the mapping file's own for the registry lookup.
+                        String[] id = ResourceIds.split(namespace, key);
 
-                        if (key.contains(":")) {
-                            String[] parts = key.split(":", 2);
-                            blockName = parts[0];
-                        } else {
-                            blockName = key;
-                        }
-
-                        Block block = Utilities.findBlock(namespace, blockName);
+                        Block block = Utilities.findBlock(id[0], id[1]);
                         if (block == null) continue;
                         // Skip blocks already handled by blockstate
                         if (ModelRegistry.registeredBlockModels.containsKey(block)) continue;
 
                         if (mappings.state_mapping) {
                             // New-era state mapping: ID → blockstate name, reuse the loaded state definition
-                            String[] ref = parseStateRef(namespace, blockEntry.getValue());
+                            String[] ref = ResourceIds.split(namespace, blockEntry.getValue());
                             Map<String, BlockstateJson> nsStates =
                                     ModelManagerDataLoader.loadedBlockstates.get(ref[0]);
                             BlockstateJson bs = nsStates != null ? nsStates.get(ref[1]) : null;
@@ -362,8 +358,7 @@ public class VanillaModelManager {
          */
         private static void registerResidentBlockModel(Block block, BlockstateJson bs) {
             String blockId = Block.blockRegistry.getNameForObject(block);
-            String ns = (blockId != null && blockId.contains(":"))
-                    ? blockId.substring(0, blockId.indexOf(':')) : "minecraft";
+            String ns = ResourceIds.namespace(blockId);
             // Inheritance as declaration: for IBlockStateProvider blocks, base-class
             // fragments along the class hierarchy are materialized into a typed
             // definition here (idempotent, retried every rebuild so late registerBase
@@ -398,19 +393,6 @@ public class VanillaModelManager {
         }
 
         /**
-         * Parses a state reference string {@code "ns:name"} or {@code "name"} (defaults to
-         * the current namespace when no prefix is present).
-         *
-         * @return {@code [namespace, name]}
-         */
-        private static String[] parseStateRef(String defaultNs, String ref) {
-            int sep = ref.indexOf(':');
-            return sep >= 0
-                    ? new String[]{ref.substring(0, sep), ref.substring(sep + 1)}
-                    : new String[]{defaultNs, ref};
-        }
-
-        /**
          * Registers model_mappings.items with dual semantics, shared by the full and
          * incremental paths:
          * <ul>
@@ -428,23 +410,18 @@ public class VanillaModelManager {
 
             for (Map.Entry<String, String> itemEntry : mappings.items.entrySet()) {
                 String key = itemEntry.getKey();
-                String itemName;
+                // Same key semantics as the blocks mapping: an explicit "ns:" prefix on the key
+                // selects the namespace the item is looked up in.
+                String[] id = ResourceIds.split(namespace, key);
 
-                if (key.contains(":")) {
-                    String[] parts = key.split(":", 2);
-                    itemName = parts[0];
-                } else {
-                    itemName = key;
-                }
-
-                Item item = Utilities.findItem(namespace, itemName);
+                Item item = Utilities.findItem(id[0], id[1]);
                 if (item == null) continue;
                 // Skip those already registered by ItemState
                 if (ModelRegistry.registeredItemModels.containsKey(item)) continue;
 
                 if (mappings.state_mapping) {
                     // New-era state mapping: ID → ItemState tree name, reuse the loaded definition
-                    String[] ref = parseStateRef(namespace, itemEntry.getValue());
+                    String[] ref = ResourceIds.split(namespace, itemEntry.getValue());
                     Map<String, ItemStateNode> nsStates = ModelManagerDataLoader.loadedItemStates.get(ref[0]);
                     ItemStateNode node = nsStates != null ? nsStates.get(ref[1]) : null;
                     if (node == null) {

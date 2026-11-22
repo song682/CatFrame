@@ -12,6 +12,7 @@ import decok.dfcdvadstf.catframe.model.state.*;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
 import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
+import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.creativetab.CreativeTabs;
@@ -204,15 +205,10 @@ public class ModernBlock extends Block implements IBlockStateProvider {
         ModelManagerDataLoader.registerBlock(block);
 
         // Auto inheritance: merge base fragments (e.g. PillarBlock's axis) along the
-        // class hierarchy when no explicit typed def exists.
+        // class hierarchy when no explicit typed def exists. resolveAndRegister() is the
+        // single inheritance entry (existing table entry / provider declaration / base chain).
         if (block.stateDefinition == null && !ModelRegistry.hasStateDefinition(block)) {
-            BlockStateInheritance.Inherited inherited = BlockStateInheritance.resolve(block);
-            if (inherited != null) {
-                block.stateDefinition = inherited.def;
-                ModelRegistry.registerStateDefinition(block, block.stateDefinition);
-                CatFrame.logger.info("[ModernBlock] inherited state definition for {} from base class chain",
-                        block.getClass().getName());
-            }
+            block.stateDefinition = BlockStateInheritance.resolveAndRegister(block);
         }
 
         // Register a BlockStateModel for ItemBlock rendering fallback
@@ -247,9 +243,7 @@ public class ModernBlock extends Block implements IBlockStateProvider {
         // Derive and register the blockstate namespace (Models.materialize depends on loaded blockstates)
         String registryName = Block.blockRegistry.getNameForObject(block);
         if (registryName != null) {
-            int colon = registryName.indexOf(':');
-            String ns = colon > 0 ? registryName.substring(0, colon) : DEFAULT_BLOCKSTATE_NAMESPACE;
-            ModelManagerDataLoader.registerNamespace(ns);
+            ModelManagerDataLoader.registerNamespace(ResourceIds.namespace(registryName, DEFAULT_BLOCKSTATE_NAMESPACE));
         }
         Models.register(block).register();
         return -1;
@@ -264,14 +258,9 @@ public class ModernBlock extends Block implements IBlockStateProvider {
         if (block.blockstateName.isEmpty()) {
             String registryName = Block.blockRegistry.getNameForObject(block);
             if (registryName != null && !registryName.isEmpty()) {
-                int colon = registryName.indexOf(':');
-                if (colon >= 0) {
-                    block.blockstateNamespace = registryName.substring(0, colon);
-                    block.blockstateName = registryName.substring(colon + 1);
-                } else {
-                    block.blockstateNamespace = DEFAULT_BLOCKSTATE_NAMESPACE;
-                    block.blockstateName = registryName;
-                }
+                String[] segments = ResourceIds.split(DEFAULT_BLOCKSTATE_NAMESPACE, registryName);
+                block.blockstateNamespace = segments[0];
+                block.blockstateName = segments[1];
             }
         }
     }

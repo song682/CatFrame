@@ -8,6 +8,7 @@ import decok.dfcdvadstf.catframe.model.core.ModelJson;
 import decok.dfcdvadstf.catframe.model.core.ModelResolver;
 import decok.dfcdvadstf.catframe.model.core.async.AsyncBakePipeline;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
+import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.util.IIcon;
@@ -77,7 +78,9 @@ public class VanillaTextureTracker {
     static final Set<String> registeredItemKeys = new LinkedHashSet<>();
 
     static void collectTexturesFromBlockstate(@Nonnull BlockstateJson bs) {
-        bs.forEachModelPath(modelPath -> collectTexturesFromModel(modelPath, false));
+        // Dependency walk goes through the unbaked layer's root, so the set of model paths is the
+        // same set a bake would touch.
+        BlockstateUnbaked.resolveDependencies(bs, modelPath -> collectTexturesFromModel(modelPath, false));
     }
 
     /**

@@ -83,20 +83,32 @@ public class BlockstateJson {
     public void forEachModelPath(Consumer<String> modelPathConsumer) {
         if (variants != null) {
             for (VariantEntry entry : variants.values()) {
-                acceptEntryModels(entry, modelPathConsumer);
+                forEachEntryModelPath(entry, modelPathConsumer);
             }
         }
         if (multipart != null) {
             for (MultipartCase mpc : multipart) {
                 if (mpc.apply != null) {
-                    acceptEntryModels(mpc.apply, modelPathConsumer);
+                    forEachEntryModelPath(mpc.apply, modelPathConsumer);
                 }
             }
         }
     }
 
-    /** Deliver the single variant or every array variant of one entry. */
-    private static void acceptEntryModels(VariantEntry entry, Consumer<String> consumer) {
+    /**
+     * Deliver the single variant or every array variant of one entry.
+     * <p>
+     * Public so the unbaked layer can walk a sub-structure it holds
+     * ({@code WeightedVariantsUnbaked} / {@code MultipartUnbaked}) through the same unwrapping the
+     * whole-file walk uses — the {@code single} vs {@code list} duality is decided by
+     * {@link VariantEntryDeserializer}, and re-deriving it on the consumer side is how the two
+     * paths would drift apart.
+     *
+     * @param entry    the entry to unwrap (null is a no-op)
+     * @param consumer invoked once per non-null model path
+     */
+    public static void forEachEntryModelPath(@Nullable VariantEntry entry, Consumer<String> consumer) {
+        if (entry == null) return;
         if (entry.isArray()) {
             for (Variant v : entry.list) {
                 if (v != null && v.model != null) consumer.accept(v.model);

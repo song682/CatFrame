@@ -6,6 +6,7 @@ import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.CatFrameConfig;
 import decok.dfcdvadstf.catframe.adapter.vanilla.model.ChunkProbeCache;
 import decok.dfcdvadstf.catframe.model.BakedModelCache;
+import decok.dfcdvadstf.catframe.model.core.baking.ModelBaker;
 import decok.dfcdvadstf.catframe.model.IBlockStateProvider;
 import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.ModelRegistry;
@@ -69,6 +70,16 @@ public final class ResidentStateModel implements BlockStateModel {
     private final boolean fullModel;
     /** pane mode: per-face merge + AtlasGuard baking (aligned with the original PaneMultipartRedirectModel). */
     private final boolean connectionMultipart;
+    /**
+     * Unbaked root bound at registration (null when the caller only supplies the parsed JSON).
+     * <p>
+     * Used by the particle lane, which is the one place a state can be resolved without a world
+     * and without the resident memo. {@code collectParts} still resolves through the parsed JSON
+     * because the matcher needs keyed lookup plus the validator's in-place repair, and the
+     * world-dependent updater lane needs properties that metadata alone cannot express.
+     */
+    @Nullable
+    private final BlockStateModel.UnbakedRoot unbakedRoot;
 
     /** Cache of the target blockstate resolved for each meta in redirect mode. */
     private final Map<Integer, BlockstateJson> redirectCache = new HashMap<>();
@@ -107,6 +118,7 @@ public final class ResidentStateModel implements BlockStateModel {
         this.predicate = b.predicate;
         this.fullModel = b.fullModel;
         this.connectionMultipart = b.connectionMultipart;
+        this.unbakedRoot = b.unbakedRoot;
         // Validate variant keys against the typed state definition once at build time;
         // invalid property=value keys are invalidated → builtin/missing (MissingNo).
         BlockstateKeyValidator.validate(this.bs, this.def, describeOwner());
@@ -283,6 +295,14 @@ public final class ResidentStateModel implements BlockStateModel {
     public IIcon particleIcon(int metadata) {
         BlockstateJson target = resolveTarget(metadata);
         if (target == null) return null;
+
+        // Bound unbaked root owns the "first resolvable selector" chain. Skipped for redirect
+        // targets (the root was built from this block's own JSON) and for provider blocks (their
+        // properties come from the block instance, which the root cannot reach).
+        if (unbakedRoot != null && redirect == null && !(block instanceof IBlockStateProvider)) {
+            BlockStateModel rooted = unbakedRoot.bake(metadata, ModelBaker.DEFAULT_CONTEXT);
+            if (rooted != null) return rooted.particleIcon(metadata);
+        }
 
         if (target.variants != null) {
             return particleFromVariant(metadata, target);
@@ -465,16 +485,7 @@ public final class ResidentStateModel implements BlockStateModel {
     }
 
     private static Map<String, String> propsFromState(BlockState state) {
-        Map<String, String> props = new HashMap<>();
-        BlockStateDefinition<?> d = state.getDefinition();
-        if (d != null) {
-            Property<?>[] properties = d.getProperties();
-            List<String> valueNames = state.getValueNames();
-            for (int i = 0; i < properties.length && i < valueNames.size(); i++) {
-                props.put(properties[i].getName(), valueNames.get(i));
-            }
-        }
-        return props;
+        return VariantSelector.propsFromState(state);
     }
 
     // ==================== variants matching (BakedModelCache flattening) ====================
@@ -522,20 +533,8 @@ public final class ResidentStateModel implements BlockStateModel {
     @Nullable
     private BlockstateJson.Variant resolveVariant(int metadata, BlockstateJson target,
                                                   @Nullable Map<String, String> props, int seed) {
-        String variantKey;
-        if (props != null) {
-            variantKey = RenderDispatcher.buildVariantKey(props);
-        } else if (hasMetaVariantKeys(target)) {
-            variantKey = "meta=" + metadata;
-        } else {
-            variantKey = findNumberKeyForMeta(target, metadata);
-        }
-
-        BlockstateJson.VariantEntry entry = target.variants.get(variantKey);
-        if (entry == null) entry = target.variants.get("normal");
-        if (entry == null) return null;
-
-        return entry.getVariant(seed);
+        // Key chain shared with the unbaked layer's variants root (VariantSelector).
+        return VariantSelector.select(target, props, metadata, seed);
     }
 
     // ==================== Regular multipart matching (flattening) ====================
@@ -566,29 +565,6 @@ public final class ResidentStateModel implements BlockStateModel {
                 MultipartSelector.positionSeed(x, y, z));
     }
 
-    // ==================== Helpers ====================
-
-    private static boolean hasMetaVariantKeys(BlockstateJson target) {
-        if (target.variants == null) return false;
-        for (String key : target.variants.keySet()) {
-            if (key != null && key.startsWith("meta=")) {
-                try {
-                    Integer.parseInt(key.substring(5));
-                    return true;
-                } catch (NumberFormatException ignored) { }
-            }
-        }
-        return false;
-    }
-
-    private static String findNumberKeyForMeta(BlockstateJson target, int meta) {
-        if (target.variants == null) return "normal";
-        String metaStr = String.valueOf(meta);
-        if (target.variants.containsKey(metaStr)) return metaStr;
-        if (target.variants.containsKey("normal")) return "normal";
-        return target.variants.keySet().stream().findFirst().orElse("normal");
-    }
-
     // ==================== Builder ====================
 
     public static Builder builder(Block block) {
@@ -605,6 +581,7 @@ public final class ResidentStateModel implements BlockStateModel {
         private RenderPredicate predicate;
         private boolean fullModel = true;
         private boolean connectionMultipart = false;
+        private BlockStateModel.UnbakedRoot unbakedRoot;
 
         private Builder(Block block) {
             this.block = block;
@@ -612,6 +589,16 @@ public final class ResidentStateModel implements BlockStateModel {
 
         public Builder blockstate(BlockstateJson bs) {
             this.bs = bs;
+            return this;
+        }
+
+        /**
+         * Binds the unbaked root for the particle lane. The parsed JSON remains required for
+         * {@code collectParts} (keyed lookup + validator repair); callers that build both pass them
+         * together, see {@code ModelSpec#buildBlockModel}.
+         */
+        public Builder unbaked(BlockStateModel.UnbakedRoot root) {
+            this.unbakedRoot = root;
             return this;
         }
 

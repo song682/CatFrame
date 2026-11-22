@@ -1,9 +1,10 @@
 package decok.dfcdvadstf.catframe.model.state;
 
 import decok.dfcdvadstf.catframe.core.Direction;
-import decok.dfcdvadstf.catframe.model.BakedModelCache;
 import decok.dfcdvadstf.catframe.model.core.baking.AtlasGuard;
+import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
 import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
+import decok.dfcdvadstf.catframe.model.core.baking.ModelBaker;
 import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
 import decok.dfcdvadstf.catframe.model.state.property.Property;
 
@@ -117,14 +118,32 @@ public class MultipartSelector {
      */
     public static BlockStateModelPart mergeFlat(List<BlockstateJson.MultipartCase> cases,
                                                 @Nullable Map<String, String> props, int seed) {
+        return mergeFlat(cases, props, seed, ModelBaker.DEFAULT_CONTEXT);
+    }
+
+    /**
+     * Flat merge through an explicit baking context.
+     * <p>
+     * Added for the unbaked layer: {@code MultipartUnbaked} must resolve its leaves through the
+     * context it was baked with, while keeping this single merge implementation so the resident
+     * lane and the unbaked lane cannot diverge.
+     *
+     * @param cases   the multipart condition list (never null)
+     * @param props   property mapping for condition matching, null treated as empty
+     * @param seed    position seed for weighted variant selection
+     * @param context the baking context supplying the leaf parts
+     * @return merged part, {@link BlockStateModelPart#empty()} when nothing matched
+     */
+    public static BlockStateModelPart mergeFlat(List<BlockstateJson.MultipartCase> cases,
+                                                @Nullable Map<String, String> props, int seed,
+                                                BakingContext context) {
         Map<String, String> matchProps = (props != null) ? props : Collections.<String, String>emptyMap();
         List<BakedQuad> allQuads = new ArrayList<>();
         for (BlockstateJson.MultipartCase mpc : cases) {
             BlockstateJson.Variant v = selectVariant(mpc, matchProps, seed);
             if (v == null) continue;
-            // [C1] Go through BakedModelCache (thread-safe + lazy bake)
-            BlockStateModelPart bakedPart = BakedModelCache.INSTANCE.get(
-                    BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock));
+            // [C1] Resolve through the bake cache (thread-safe + lazy bake)
+            BlockStateModelPart bakedPart = context.bakeModel(v.model, v.x, v.y, v.z, v.uvlock);
             if (bakedPart != null && !bakedPart.isEmpty()) {
                 allQuads.addAll(bakedPart.getAllQuads());
             }
@@ -148,6 +167,22 @@ public class MultipartSelector {
      */
     public static BlockStateModelPart mergeByFace(List<BlockstateJson.MultipartCase> cases,
                                                   @Nullable Map<String, String> props, int seed) {
+        return mergeByFace(cases, props, seed, ModelBaker.DEFAULT_CONTEXT);
+    }
+
+    /**
+     * Face-preserving merge through an explicit baking context (see
+     * {@link #mergeFlat(List, Map, int, BakingContext)} for why the context is a parameter).
+     *
+     * @param cases   the multipart condition list (never null)
+     * @param props   property mapping for condition matching, null treated as empty
+     * @param seed    position seed for weighted variant selection
+     * @param context the baking context supplying the leaf parts
+     * @return merged part, {@link BlockStateModelPart#empty()} when nothing matched
+     */
+    public static BlockStateModelPart mergeByFace(List<BlockstateJson.MultipartCase> cases,
+                                                  @Nullable Map<String, String> props, int seed,
+                                                  BakingContext context) {
         Map<String, String> matchProps = (props != null) ? props : Collections.<String, String>emptyMap();
         Map<Direction, List<BakedQuad>> mergedFace = new EnumMap<>(Direction.class);
         List<BakedQuad> mergedGeneral = new ArrayList<>();
@@ -155,11 +190,10 @@ public class MultipartSelector {
         for (BlockstateJson.MultipartCase mpc : cases) {
             BlockstateJson.Variant v = selectVariant(mpc, matchProps, seed);
             if (v == null) continue;
-            // Route through the central bake cache so rotations take effect; the atlas gate
+            // Route through the context's bake cache so rotations take effect; the atlas gate
             // still applies per part, so missingno replacement is unchanged.
             BlockStateModelPart part = AtlasGuard.gate(
-                    BakedModelCache.INSTANCE.get(
-                            BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock)), v.model);
+                    context.bakeModel(v.model, v.x, v.y, v.z, v.uvlock), v.model);
             if (part == null) continue;
             for (Direction dir : Direction.values()) {
                 mergedFace.computeIfAbsent(dir, k -> new ArrayList<>())

@@ -29,6 +29,16 @@ import java.util.Map;
  */
 public class ModelBaker {
 
+    /**
+     * Default baking context (serve-from-bake-cache implementation): the environment handed to
+     * every {@link decok.dfcdvadstf.catframe.model.state.BlockStateModel.Unbaked#bake} call.
+     * <p>
+     * The static entry points below are kept for the call sites that predate the unbaked layer
+     * ({@code AtlasGuard}, {@code BakingCore}); they run the same pipeline without the context
+     * parameter, and additionally allow an explicit iconMap for the async pre-bake workers.
+     */
+    public static final BakingContext DEFAULT_CONTEXT = CachedBakingContext.INSTANCE;
+
     private ModelBaker() {}
 
     // ==================== Baking entry points (with convenience overloads) ====================

@@ -6,6 +6,7 @@ import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.IMetadataBlockstateRedirect;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
+import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import net.minecraft.block.Block;
 
 import javax.annotation.Nullable;
@@ -50,7 +51,12 @@ public final class ModelSpec {
      */
     public ResidentStateModel buildBlockModel(@Nullable BlockstateJson bs) {
         ResidentStateModel.Builder b = ResidentStateModel.builder(block);
-        if (bs != null) b.blockstate(bs);
+        if (bs != null) {
+            b.blockstate(bs);
+            // The unbaked root holds the same JSON instance, so the validator's in-place repairs
+            // (invalid key → builtin/missing) stay visible to both lanes.
+            b.unbaked(BlockstateUnbaked.from(bs, def));
+        }
         if (def != null) b.stateDefinition(def);
         if (redirect != null) b.redirect(redirect, redirectNamespace);
         if (connectionMultipart) {

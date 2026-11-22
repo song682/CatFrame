@@ -6,6 +6,7 @@ import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.VanillaModelManager;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
+import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateRoot;
 import net.minecraft.block.Block;
@@ -278,7 +279,7 @@ public class NamespaceLoadTask {
     // ==================== Texture collection (local version, writes local collections) ====================
 
     private static void collectTexturesFromBlockstate(BlockstateJson bs, Set<String> textures) {
-        bs.forEachModelPath(modelPath -> collectTexturesFromModel(modelPath, false, textures));
+        BlockstateUnbaked.resolveDependencies(bs, modelPath -> collectTexturesFromModel(modelPath, false, textures));
     }
 
     private static void collectTexturesFromModel(String modelPath, boolean isItemModel, Set<String> textures) {

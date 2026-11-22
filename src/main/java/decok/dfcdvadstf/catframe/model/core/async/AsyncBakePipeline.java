@@ -13,6 +13,7 @@ import decok.dfcdvadstf.catframe.model.core.ModelResolver;
 import decok.dfcdvadstf.catframe.model.core.baking.BakingCore;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
+import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import net.minecraft.util.IIcon;
 
@@ -361,7 +362,7 @@ public class AsyncBakePipeline {
     }
 
     private static void collectPathsFromBlockstate(BlockstateJson bs, Set<String> paths, String namespace) {
-        bs.forEachModelPath(modelPath -> paths.add(ensureNamespace(modelPath, namespace)));
+        BlockstateUnbaked.resolveDependencies(bs, modelPath -> paths.add(ensureNamespace(modelPath, namespace)));
     }
 
     /**

@@ -10,6 +10,7 @@ import decok.dfcdvadstf.catframe.model.render.pipeline.WorldTranslucentPasses;
 import decok.dfcdvadstf.catframe.model.render.extension.tint.TintRegistry;
 import decok.dfcdvadstf.catframe.model.state.*;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
+import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import decok.dfcdvadstf.catframe.model.state.item.tint.ItemStateTintBridge;
@@ -387,8 +388,10 @@ public class VanillaModelManager {
             // Plain variants/multipart — re-apply the registered typed definition so resident
             // rebuilds keep property-driven matching instead of degrading to the
             // attribute-less fallback chain. null is a no-op (unchanged behavior).
+            BlockStateDefinition<?> definition = ModelRegistry.getStateDefinition(block);
             ResidentStateModel.Builder nb = ResidentStateModel.builder(block).blockstate(bs)
-                    .stateDefinition(ModelRegistry.getStateDefinition(block));
+                    .stateDefinition(definition)
+                    .unbaked(BlockstateUnbaked.from(bs, definition));
             ModelRegistry.registeredBlockModels.put(block, nb.build());
         }
 

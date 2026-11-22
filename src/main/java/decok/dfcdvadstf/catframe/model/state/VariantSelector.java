@@ -90,6 +90,10 @@ public final class VariantSelector {
      * <p>
      * Uses {@link BlockState#getValueNames()} so the values are exactly the strings that appear in
      * blockstate variant keys; an empty map is returned when the state carries no definition.
+     * <p>
+     * This is the single conversion entry for both lanes — variant-key building and multipart
+     * condition matching (see {@link MultipartSelector}) — so a state can never present two
+     * different property tables to the same blockstate file.
      *
      * @param state the resolved state
      * @return a mutable name → value table (empty when the state has no definition)

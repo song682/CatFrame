@@ -11,7 +11,6 @@ import decok.dfcdvadstf.catframe.model.render.pipeline.RenderSubmit;
 import decok.dfcdvadstf.catframe.model.render.pipeline.RenderTypeRegistry;
 import decok.dfcdvadstf.catframe.model.state.*;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
 import net.minecraft.item.Item;
@@ -177,13 +176,13 @@ public class RenderDispatcher {
             if (part == null || part.isEmpty()) return null;
 
             // Extract typed properties (consistent with toVariantKey serialization semantics) carried with submission
-            Map<String, String> propMap = propsFromCatState(catState);
+            Map<String, String> propMap = VariantSelector.propsFromState(catState);
             return new ResolvedModel(part, 0,
                     propMap.isEmpty() ? null : Collections.unmodifiableMap(propMap));
 
         } else if (bs.multipart != null) {
             // Convert CatBlockState to property map for multipart condition matching
-            Map<String, String> propMap = propsFromCatState(catState);
+            Map<String, String> propMap = VariantSelector.propsFromState(catState);
 
             // Shared flat merge (condition matching + bake-cache lookup) — see MultipartSelector
             BlockStateModelPart merged = MultipartSelector.mergeFlat(bs.multipart, propMap,
@@ -194,21 +193,6 @@ public class RenderDispatcher {
         }
 
         return null;
-    }
-
-    /**
-     * Extract all typed properties from CatBlockState as name→value string map
-     * (consistent with {@link BlockState#toVariantKey()} serialization semantics).
-     */
-    private static Map<String, String> propsFromCatState(BlockState catState) {
-        Map<String, String> propMap = new java.util.HashMap<>();
-        BlockStateDefinition<?> def = catState.getDefinition();
-        if (def != null) {
-            for (Property<?> p : def.getProperties()) {
-                propMap.put(p.getName(), catState.getValue(p).toString());
-            }
-        }
-        return propMap;
     }
 
     /**

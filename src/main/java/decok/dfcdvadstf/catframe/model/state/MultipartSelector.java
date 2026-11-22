@@ -6,7 +6,6 @@ import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
 import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.core.baking.ModelBaker;
 import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -82,6 +81,11 @@ public class MultipartSelector {
      * Mirrors the vanilla block-position hash layout and must stay identical across all
      * callers, otherwise the resolved variant of a weighted {@code VariantEntry} would
      * differ per render path.
+     * <p>
+     * This is the public reuse entry for the seed consensus: extension / compatibility layers
+     * that resolve weighted variants themselves (and third-party addons) should call this
+     * method instead of re-spelling the formula, so a world can never show two different
+     * variants for the same position.
      */
     public static int positionSeed(int x, int y, int z) {
         return x * 3129871 ^ z * 116129781 ^ y;
@@ -209,6 +213,10 @@ public class MultipartSelector {
     /**
      * Selects all matching Variants based on a {@link BlockState}.
      * Converts the CatBlockState into a property mapping and delegates to {@link #select(Map)}.
+     * <p>
+     * The state → property-table conversion itself lives in
+     * {@link VariantSelector#propsFromState(BlockState)}, shared with the resident and unbaked
+     * layers; this selector consumes it instead of re-spelling it.
      *
      * @param state the CatBlockState instance
      * @return the matching Variant list, possibly empty
@@ -216,8 +224,7 @@ public class MultipartSelector {
     public List<BlockstateJson.Variant> select(BlockState state) {
         if (state == null) return Collections.emptyList();
 
-        Map<String, String> propMap = buildPropertyMap(state);
-        return select(propMap);
+        return select(VariantSelector.propsFromState(state));
     }
 
     // ==================== Cache management ====================
@@ -227,24 +234,5 @@ public class MultipartSelector {
      */
     public void clearCache() {
         cache.clear();
-    }
-
-    // ==================== Helper methods ====================
-
-    /**
-     * Converts a CatBlockState into a Map used for multipart condition matching.
-     */
-    private static Map<String, String> buildPropertyMap(BlockState state) {
-        BlockStateDefinition<?> def = state.getDefinition();
-        if (def == null) return Collections.emptyMap();
-
-        Property<?>[] properties = def.getProperties();
-        if (properties.length == 0) return Collections.emptyMap();
-
-        Map<String, String> result = new LinkedHashMap<>();
-        for (Property<?> prop : properties) {
-            result.put(prop.getName(), state.getValue(prop).toString());
-        }
-        return result;
     }
 }

@@ -122,7 +122,13 @@ public class NamespaceLoadTask {
 
         // Also try to load blockstates for any blocks in model_mappings
         if (mappings != null && mappings.blocks != null) {
-            for (String blockName : mappings.blocks.keySet()) {
+            for (String key : mappings.blocks.keySet()) {
+                // A qualified key names that block's own namespace; this task only owns
+                // blockstates/{name}.json under its own namespace, cross-namespace keys are
+                // picked up by that namespace's load task (same rule as the items scan).
+                String[] id = ResourceIds.split(namespace, key);
+                if (!id[0].equals(namespace)) continue;
+                String blockName = id[1];
                 if (!localBlockstates.containsKey(blockName)) {
                     BlockstateJson bs = loadSingleBlockstate(namespace, blockName, blockTextures);
                     if (bs != null) localBlockstates.put(blockName, bs);

@@ -60,17 +60,10 @@ public class ModernItem extends Item implements IItemStateProvider {
         this.layerCount = Math.max(1, layers);
         this.layerIcons = new IIcon[this.layerCount];
         this.layerIconNames = new String[this.layerCount];
-        // Keep isFull3D = true. RenderJsonItemModel.computePreTransform() consumes it
-        // in the
-        // RenderBiped branch (EQUIPPED, non-player entity, non-ItemBlock): isFull3D
-        // picks the
-        // full3D counter-transform vs the 2D fallback. Player-held / item-frame /
-        // dropped-item
-        // phases never read it, so removing this looks safe but silently mis-positions
-        // mob-held items.
-        // Keep isFull3D = true: RenderJsonItemModel.computePreTransform() consumes it in
-        // (third person, non-player entity, non-ItemBlock) depends on it to choose
-        // Player-held / item-frame / dropped-item phases never read it — removing looks safe but silently mis-positions mob-held items.
+        // Keep isFull3D = true. RenderJsonItemModel.computePreTransform() consumes it in the
+        // RenderBiped branch (EQUIPPED, non-player entity, non-ItemBlock): isFull3D picks the
+        // full3D counter-transform vs the 2D fallback. Player-held / item-frame / dropped-item
+        // phases never read it, so removing this looks safe but silently mis-positions mob-held items.
         this.setFull3D();
     }
 

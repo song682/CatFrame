@@ -53,21 +53,6 @@ public interface BakingContext {
     BlockStateModelPart missingPart();
 
     /**
-     * Shared-operation memo: {@code key#compute(this)} runs at most once per key per bake-cache
-     * generation.
-     * <p>
-     * Keys are compared by identity (a key is normally a per-instance field), matching 26.1.2
-     * {@code SharedOperationKey} semantics. The generation is enforced by the context itself
-     * rather than by the caller, so an implementation cannot forget to invalidate: a reload
-     * changes {@code BakedModelCache#getGeneration} and every memo entry is dropped.
-     *
-     * @param key the operation key (identity-compared)
-     * @param <T> result type
-     * @return the memoised (or freshly computed) result
-     */
-    <T> T compute(SharedKey<T> key);
-
-    /**
      * The bake-cache generation this context currently serves. It changes on every resource
      * reload / re-stitch, so a memo held outside this interface (a blockstate root keeps one)
      * can drop its entries by comparing the value it was filled under with this one.
@@ -75,17 +60,4 @@ public interface BakingContext {
      * @return the current bake-cache generation
      */
     long generation();
-
-    /**
-     * A deferred computation shared through {@link BakingContext#compute}. Counterpart of 26.1.2
-     * {@code ModelBaker.SharedOperationKey}.
-     */
-    @FunctionalInterface
-    interface SharedKey<T> {
-        /**
-         * @param context the context performing the bake
-         * @return the computed value
-         */
-        T compute(BakingContext context);
-    }
 }

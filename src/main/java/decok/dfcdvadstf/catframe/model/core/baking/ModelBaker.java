@@ -31,7 +31,7 @@ public class ModelBaker {
 
     /**
      * Default baking context (serve-from-bake-cache implementation): the environment handed to
-     * every {@link decok.dfcdvadstf.catframe.model.state.BlockStateModel.Unbaked#bake} call.
+     * every {@code BlockStateModel.UnbakedRoot#bake} call.
      * <p>
      * The static entry points below are kept for the call sites that predate the unbaked layer
      * ({@code AtlasGuard}, {@code BakingCore}); they run the same pipeline without the context

@@ -1,16 +1,13 @@
 package decok.dfcdvadstf.catframe.model.state;
 
 import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
-import decok.dfcdvadstf.catframe.model.state.block.MultipartBlockModel;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
 import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
 import javax.annotation.Nullable;
-import java.util.List;
 import java.util.Map;
-import java.util.Random;
 import java.util.function.Consumer;
 
 /**
@@ -21,8 +18,9 @@ import java.util.function.Consumer;
  * <ul>
  *   <li>{@link ResidentStateModel} — unified implementation backed by the resident state table (combines variants / multipart / dynamic properties)</li>
  *   <li>{@link StateProviderBlockModel} — delegates to IBlockStateProvider (string property mapping)</li>
- *   <li>{@link MultipartBlockModel} — multipart condition combination</li>
  * </ul>
+ * <p>The models produced by a blockstate root are package-private on purpose: a root is the only
+ * place geometry is chosen, so no consumer needs a concrete model type.
  */
 public interface BlockStateModel {
 
@@ -104,30 +102,6 @@ public interface BlockStateModel {
     // ==================== Added (aligned with 26.1.2) ====================
 
     /**
-     * Collects parts from a random source — supports the random selection in WeightedVariants.
-     * The default implementation delegates to the legacy collectParts.
-     *
-     * @param random the random source
-     * @param output the output list to collect into
-     */
-    default void collectParts(Random random, List<BlockStateModelPart> output) {
-        BlockStateModelPart part = collectParts(null, 0, 0, 0, 0);
-        if (part != null && !part.isEmpty()) {
-            output.add(part);
-        }
-    }
-
-    /**
-     * Particle texture material. The default implementation returns null.
-     *
-     * @return the IIcon used for particles, may be null
-     */
-    @Nullable
-    default IIcon particleIcon() {
-        return null;
-    }
-
-    /**
      * Particle texture material (with metadata context) — resolved when generating
      * break/hit/blockdust particles.
      * <p>
@@ -148,43 +122,7 @@ public interface BlockStateModel {
         return null;
     }
 
-    // ==================== Unbaked sub-interface ====================
-
-    /**
-     * Unbaked model interface — a BlockStateModel definition that has not been baked yet.
-     * Mirrors 26.1.2's {@code BlockStateModel.Unbaked}.
-     * <p>
-     * The bake step receives a {@link BakingContext} (the counterpart of 26.1.2's
-     * {@code ModelBaker} context) rather than a static facade: leaf resolution, the shared missing
-     * part and the shared-operation memo all belong to the context, so a bake can never reach a
-     * half-initialised stitch cycle through a global.
-     */
-    interface Unbaked {
-        /**
-         * Bakes into a complete BlockStateModel.
-         *
-         * @param context the baking context (leaf bake cache + shared-operation memo)
-         * @return the baked BlockStateModel
-         */
-        BlockStateModel bake(BakingContext context);
-
-        /**
-         * Resolves dependencies: notifies the consumer of dependency model paths.
-         *
-         * @param dependencyConsumer the consumer that receives dependency model paths
-         */
-        void resolveDependencies(Consumer<String> dependencyConsumer);
-
-        /**
-         * Wraps this unbaked model into a state-keyed root whose bake is memoised on the context.
-         * Mirrors 26.1.2 {@code Unbaked#asRoot()} / {@code SimpleCachedUnbakedRoot}.
-         *
-         * @return a root that bakes this model once per bake-cache generation
-         */
-        default UnbakedRoot asRoot() {
-            return new CachedUnbakedRoot(this);
-        }
-    }
+    // ==================== Unbaked root ====================
 
     /**
      * Blockstate-level unbaked root (26.1.2 {@code BlockStateModel.UnbakedRoot}).
@@ -220,49 +158,10 @@ public interface BlockStateModel {
         }
 
         /**
-         * Identity group for render-cache equality: two states of the same root that resolve to the
-         * same visual model share a group. Defaults to the root identity.
-         *
-         * @param metadata block metadata
-         * @return the visual equality group key
-         */
-        default Object visualEqualityGroup(int metadata) {
-            return this;
-        }
-
-        /**
          * Resolves dependencies: notifies the consumer of dependency model paths.
          *
          * @param dependencyConsumer the consumer that receives dependency model paths
          */
         void resolveDependencies(Consumer<String> dependencyConsumer);
-    }
-
-    /**
-     * Root that memoises one bake on the context — the counterpart of 26.1.2's
-     * {@code SimpleCachedUnbakedRoot}.
-     * <p>
-     * The memo lives in the {@link BakingContext}, scoped to the bake-cache generation, so a
-     * resource reload drops it instead of requiring manual invalidation.
-     */
-    final class CachedUnbakedRoot implements UnbakedRoot {
-
-        private final Unbaked contents;
-        private final BakingContext.SharedKey<BlockStateModel> bakingKey;
-
-        CachedUnbakedRoot(Unbaked contents) {
-            this.contents = contents;
-            this.bakingKey = context -> CachedUnbakedRoot.this.contents.bake(context);
-        }
-
-        @Override
-        public BlockStateModel bake(StateAddress address, BakingContext context) {
-            return context.compute(bakingKey);
-        }
-
-        @Override
-        public void resolveDependencies(Consumer<String> dependencyConsumer) {
-            contents.resolveDependencies(dependencyConsumer);
-        }
     }
 }

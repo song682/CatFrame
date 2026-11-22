@@ -105,7 +105,7 @@ public final class ResidentStateModel implements BlockStateModel {
         this.predicate = b.predicate;
         this.fullModel = b.fullModel;
         this.connectionMultipart = b.connectionMultipart;
-        this.unbakedRoot = b.unbakedRoot != null ? b.unbakedRoot : createRoot();
+        this.unbakedRoot = createRoot();
     }
 
     /**
@@ -361,7 +361,6 @@ public final class ResidentStateModel implements BlockStateModel {
         private RenderPredicate predicate;
         private boolean fullModel = true;
         private boolean connectionMultipart = false;
-        private BlockStateModel.UnbakedRoot unbakedRoot;
 
         private Builder(Block block) {
             this.block = block;
@@ -369,18 +368,6 @@ public final class ResidentStateModel implements BlockStateModel {
 
         public Builder blockstate(BlockstateJson bs) {
             this.bs = bs;
-            return this;
-        }
-
-        /**
-         * Overrides the root the constructor would build from {@link #blockstate} / {@link #redirect}.
-         * <p>
-         * Optional: {@code build()} builds the root itself, so a caller that only declares the
-         * blockstate still gets the same resolution lane. Use this only to hand in a root that was
-         * configured outside the builder.
-         */
-        public Builder unbaked(BlockStateModel.UnbakedRoot root) {
-            this.unbakedRoot = root;
             return this;
         }
 

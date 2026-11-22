@@ -6,7 +6,6 @@ import decok.dfcdvadstf.catframe.adapter.vanilla.ReloadListenerRegistrar;
 import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.VanillaModelManager;
 import decok.dfcdvadstf.catframe.model.VanillaTextureTracker;
-import decok.dfcdvadstf.catframe.model.core.ModelJson;
 import decok.dfcdvadstf.catframe.model.core.ModelResolver;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
@@ -31,8 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>
  * When the player loads or switches a resource pack, the known model and blockstate paths of every registered
  * namespace are scanned automatically; {@link IResourceManager#getResource(ResourceLocation)} is used to fetch the
- * version in the top resource pack, which is parsed into {@link ModelJson} / {@link BlockstateJson} for other
- * subsystems to query.
+ * version in the top resource pack, which is parsed into {@link BlockstateJson} for other subsystems to query;
+ * an overridden model is recorded by path only, since {@link ModelResolver} re-reads model JSONs through the
+ * resource manager on every resolution.
  * <p>
  * Registration fully reuses the shared deferred-registration helper
  * {@link ReloadListenerRegistrar}: when the resource manager is not ready it registers via a
@@ -68,8 +68,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ResourcePackModelDetector implements IResourceManagerReloadListener {
 
-    /** namespace:path → the ModelJson provided by the top resource pack */
-    public static final Map<String, ModelJson> PACK_MODELS = new ConcurrentHashMap<>();
     /** namespace:blockName → the BlockstateJson provided by the top resource pack */
     public static final Map<String, BlockstateJson> PACK_BLOCKSTATES = new ConcurrentHashMap<>();
     /** namespace:itemName → the ItemState decision-tree root provided by the top resource pack (including root-level fields) */
@@ -116,7 +114,6 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
     }
 
     private static void clear() {
-        PACK_MODELS.clear();
         PACK_BLOCKSTATES.clear();
         PACK_ITEM_STATES.clear();
         PACK_MODEL_PATHS.clear();
@@ -305,6 +302,13 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
         }
     }
 
+    /**
+     * Records a model path whose JSON is overridden by the top resource pack.
+     * <p>
+     * Only the path is kept: unlike blockstates/ItemStates there is no parsed table to overlay, because
+     * {@link ModelResolver} always loads a model through the resource manager (see the models/ item of the
+     * class-level pipeline note).
+     */
     private static void scanModel(IResourceManager manager, String modelPath) {
         if (modelPath == null)
             return;
@@ -321,15 +325,9 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
                     "/assets/" + ns + "/models/" + path + ".json");
             if (topResource == null)
                 return;
-            ModelJson model = ModelResolver.GSON.fromJson(
-                    new InputStreamReader(topResource.getInputStream()),
-                    ModelJson.class);
-            if (model != null) {
-                String key = ns + ":" + path;
-                PACK_MODELS.put(key, model);
-                PACK_MODEL_PATHS.add(key);
-                CatFrame.logger.debug("ResourcePackModelDetector: detected top-pack model '{}'", key);
-            }
+            String key = ns + ":" + path;
+            PACK_MODEL_PATHS.add(key);
+            CatFrame.logger.debug("ResourcePackModelDetector: detected top-pack model '{}'", key);
         } catch (Exception ignored) {
             // The top resource pack does not override this model
         }

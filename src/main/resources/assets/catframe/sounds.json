@@ -2,7 +2,13 @@
     "ui.toast.in": {
         "category": "ui",
         "sounds": [
-            ""
+            "toast/in"
+        ]
+    },
+    "ui.toast.out": {
+        "category": "ui",
+        "sounds": [
+            "toast/out"
         ]
     }
 }

@@ -69,6 +69,11 @@ public final class CachedBakingContext implements BakingContext {
         return value;
     }
 
+    @Override
+    public long generation() {
+        return BakedModelCache.INSTANCE.getGeneration();
+    }
+
     /** Drops every memoised value when the bake cache moved to a new generation (reload / re-stitch). */
     private void syncGeneration() {
         long generation = BakedModelCache.INSTANCE.getGeneration();

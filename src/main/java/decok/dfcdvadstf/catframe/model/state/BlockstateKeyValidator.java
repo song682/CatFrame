@@ -75,8 +75,27 @@ public final class BlockstateKeyValidator {
         // sites so every validated blockstate also gets its rotations checked.
         validateRotations(bs, owner);
 
+        repairVariantKeys(bs.variants, def, owner);
+    }
+
+    // ==================== Repair on a caller-owned copy ====================
+
+    /**
+     * Semantic repair of a variants table owned by the caller: every non-legacy key is checked
+     * against the typed definition and invalid keys are replaced by {@code builtin/missing}.
+     * <p>
+     * Used by {@link BlockstateRepair}, which passes a private copy of the parsed file so one
+     * owner's repair cannot leak into another owner of the same file. {@link #validate} applies
+     * exactly the same rule to a live file, so the two lanes cannot drift apart.
+     *
+     * @param variants the variants table to repair (mutated in place)
+     * @param def      the typed state definition to validate against
+     * @param owner    human-readable owner for log context
+     */
+    static void repairVariantKeys(Map<String, BlockstateJson.VariantEntry> variants,
+                                  BlockStateDefinition<?> def, String owner) {
         List<String> invalidKeys = null;
-        for (String key : bs.variants.keySet()) {
+        for (String key : variants.keySet()) {
             if (isLegacyKey(key)) continue;
             if (!isValidKey(key, def)) {
                 if (invalidKeys == null) invalidKeys = new ArrayList<>();
@@ -87,10 +106,77 @@ public final class BlockstateKeyValidator {
         if (invalidKeys != null) {
             for (String key : invalidKeys) {
                 // Whole key + model mapping invalidated → builtin/missing (MissingNo)
-                bs.variants.put(key, missingEntry());
+                variants.put(key, missingEntry());
                 CatFrame.logger.warn(
                         "Invalid blockstate variant key '{}' in {}; its model mapping falls back to builtin/missing",
                         key, owner);
+            }
+        }
+    }
+
+    /**
+     * Structural repair of a variants table owned by the caller: entries carrying a rotation angle
+     * that is not a multiple of 90 degrees are replaced by {@code builtin/missing}.
+     *
+     * @param variants the variants table to repair (mutated in place)
+     * @param owner    human-readable owner for log context
+     */
+    static void repairVariantRotations(Map<String, BlockstateJson.VariantEntry> variants, String owner) {
+        List<String> invalidKeys = null;
+        for (Map.Entry<String, BlockstateJson.VariantEntry> e : variants.entrySet()) {
+            BlockstateJson.VariantEntry entry = e.getValue();
+            if (entry == null) continue;
+            boolean bad = false;
+            if (entry.isArray()) {
+                for (BlockstateJson.Variant v : entry.list) {
+                    if (!hasValidRotations(v)) bad = true;
+                }
+            } else if (entry.single != null && !hasValidRotations(entry.single)) {
+                bad = true;
+            }
+            if (bad) {
+                if (invalidKeys == null) invalidKeys = new ArrayList<>();
+                invalidKeys.add(e.getKey());
+            }
+        }
+        if (invalidKeys != null) {
+            for (String key : invalidKeys) {
+                // Whole variant invalidated → builtin/missing (MissingNo)
+                variants.put(key, missingEntry());
+                CatFrame.logger.warn(
+                        "Invalid rotation angle (not a multiple of 90) in variant '{}' of {}; "
+                                + "its model mapping falls back to builtin/missing",
+                        key, owner);
+            }
+        }
+    }
+
+    /**
+     * Structural repair of a multipart case list owned by the caller: cases whose {@code apply}
+     * carries an invalid rotation angle are dropped entirely.
+     *
+     * @param multipart the case list to repair (mutated in place)
+     * @param owner     human-readable owner for log context
+     */
+    static void repairMultipartRotations(List<BlockstateJson.MultipartCase> multipart, String owner) {
+        Iterator<BlockstateJson.MultipartCase> it = multipart.iterator();
+        while (it.hasNext()) {
+            BlockstateJson.MultipartCase mpc = it.next();
+            if (mpc.apply == null) continue;
+            boolean bad = false;
+            if (mpc.apply.isArray()) {
+                for (BlockstateJson.Variant v : mpc.apply.list) {
+                    if (!hasValidRotations(v)) bad = true;
+                }
+            } else if (mpc.apply.single != null && !hasValidRotations(mpc.apply.single)) {
+                bad = true;
+            }
+            if (bad) {
+                it.remove();
+                CatFrame.logger.warn(
+                        "Invalid rotation angle (not a multiple of 90) in a multipart apply entry of {}; "
+                                + "the entry is dropped",
+                        owner);
             }
         }
     }
@@ -117,57 +203,10 @@ public final class BlockstateKeyValidator {
         if (!ROTATION_VALIDATED.add(bs)) return;
 
         if (bs.variants != null) {
-            List<String> invalidKeys = null;
-            for (Map.Entry<String, BlockstateJson.VariantEntry> e : bs.variants.entrySet()) {
-                BlockstateJson.VariantEntry entry = e.getValue();
-                if (entry == null) continue;
-                boolean bad = false;
-                if (entry.isArray()) {
-                    for (BlockstateJson.Variant v : entry.list) {
-                        if (!hasValidRotations(v)) bad = true;
-                    }
-                } else if (entry.single != null && !hasValidRotations(entry.single)) {
-                    bad = true;
-                }
-                if (bad) {
-                    if (invalidKeys == null) invalidKeys = new ArrayList<>();
-                    invalidKeys.add(e.getKey());
-                }
-            }
-            if (invalidKeys != null) {
-                for (String key : invalidKeys) {
-                    // Whole variant invalidated → builtin/missing (MissingNo)
-                    bs.variants.put(key, missingEntry());
-                    CatFrame.logger.warn(
-                            "Invalid rotation angle (not a multiple of 90) in variant '{}' of {}; "
-                                    + "its model mapping falls back to builtin/missing",
-                            key, owner);
-                }
-            }
+            repairVariantRotations(bs.variants, owner);
         }
-
         if (bs.multipart != null) {
-            Iterator<BlockstateJson.MultipartCase> it = bs.multipart.iterator();
-            while (it.hasNext()) {
-                BlockstateJson.MultipartCase mpc = it.next();
-                if (mpc.apply != null) {
-                    boolean bad = false;
-                    if (mpc.apply.isArray()) {
-                        for (BlockstateJson.Variant v : mpc.apply.list) {
-                            if (!hasValidRotations(v)) bad = true;
-                        }
-                    } else if (mpc.apply.single != null && !hasValidRotations(mpc.apply.single)) {
-                        bad = true;
-                    }
-                    if (bad) {
-                        it.remove();
-                        CatFrame.logger.warn(
-                                "Invalid rotation angle (not a multiple of 90) in a multipart apply entry of {}; "
-                                        + "the entry is dropped",
-                                owner);
-                    }
-                }
-            }
+            repairMultipartRotations(bs.multipart, owner);
         }
     }
 

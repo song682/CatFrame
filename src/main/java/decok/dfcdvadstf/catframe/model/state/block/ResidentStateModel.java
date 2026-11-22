@@ -8,18 +8,19 @@ import decok.dfcdvadstf.catframe.adapter.vanilla.model.ChunkProbeCache;
 import decok.dfcdvadstf.catframe.model.BakedModelCache;
 import decok.dfcdvadstf.catframe.model.core.baking.ModelBaker;
 import decok.dfcdvadstf.catframe.model.IBlockStateProvider;
-import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.ModelRegistry;
 import decok.dfcdvadstf.catframe.model.ParticleIconResolver;
 import decok.dfcdvadstf.catframe.model.RenderDispatcher;
 import decok.dfcdvadstf.catframe.model.state.*;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
+import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import net.minecraft.block.Block;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
 import javax.annotation.Nullable;
-import java.util.*;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 /**
  * Resident state block model — single-implementation convergence.
@@ -42,6 +43,14 @@ import java.util.*;
  *       {@link IBlockStateProvider#getStateProperties}; a non-empty property table participates in variant matching</li>
  *   <li>neither: falls back to the blockstate's {@code meta=} / numeric key / {@code normal}</li>
  * </ol>
+ *
+ * <h3>One truth per state</h3>
+ * Resolution itself is owned by the blockstate root built from the repaired
+ * {@link BlockstateView} ({@code VariantsRootUnbaked} / {@code MultipartRootUnbaked} /
+ * {@code RedirectRootUnbaked}). This class only turns a position into a {@link StateAddress},
+ * applies the render predicate, and forwards to that root — so the resident, redirect, particle
+ * and pre-bake lanes all resolve through the same code and the parsed blockstate file is never
+ * mutated by a resident bake. The merge-level memo lives in the root as well.
  *
  * <h3>Variant key unification</h3>
  * Variant matching uniformly goes through {@link RenderDispatcher#buildVariantKey(Map)} (alphabetical order),
@@ -71,42 +80,20 @@ public final class ResidentStateModel implements BlockStateModel {
     /** pane mode: per-face merge + AtlasGuard baking (aligned with the original PaneMultipartRedirectModel). */
     private final boolean connectionMultipart;
     /**
-     * Unbaked root bound at registration (null when the caller only supplies the parsed JSON).
-     * <p>
-     * Used by the particle lane, which is the one place a state can be resolved without a world
-     * and without the resident memo. {@code collectParts} still resolves through the parsed JSON
-     * because the matcher needs keyed lookup plus the validator's in-place repair, and the
-     * world-dependent updater lane needs properties that metadata alone cannot express.
+     * The blockstate root this model resolves through — the only place geometry is chosen, and the
+     * owner of the merge-level memo. Built in the constructor from the builder's declaration
+     * (redirect, or the parsed file plus its typed definition); null when the block has nothing to
+     * render.
      */
     @Nullable
     private final BlockStateModel.UnbakedRoot unbakedRoot;
 
-    /** Cache of the target blockstate resolved for each meta in redirect mode. */
-    private final Map<Integer, BlockstateJson> redirectCache = new HashMap<>();
-
     /**
-     * Static-layer memo: full state index (joinCode) → merged part, bucketed per target
-     * blockstate instance (identity-keyed, so redirect targets — e.g. the 16 stained pane
-     * colors — stay separate). Render thread only; cleared when the bake-cache generation
-     * changes (resource reload / re-stitch).
-     * <p>
-     * Fallback lane: reached when there is no typed definition, no state updater, or the state
-     * index falls outside the property domain; the canonical-state memo below is the fast lane
-     * for typed updaters.
+     * Read-only property views per interned resolved state, for the tint pipeline's per-submission
+     * payload. A state determines its own properties, so this cache is independent of the bake-cache
+     * generation and never needs clearing; entries die with the model on reload.
      */
-    private final Map<BlockstateJson, Map<Integer, BlockStateModelPart>> partMemo = new IdentityHashMap<>();
-    private long partMemoGeneration = -1;
-    /**
-     * Canonical-state memo: per target blockstate, the interned {@link BlockState} reference
-     * (full property combination, reached via O(1) setValue jumps) → merged part + props
-     * snapshot. Identity-keyed lookup is the pointer-equality equivalent of 26.1.2's
-     * {@code IdentityHashMap<BlockState, BlockStateModel>}: no string re-parsing, no code
-     * encoding, no boxing on the hit path. The props snapshot is determined by the canonical
-     * instance, so sharing its read-only view across positions cannot bleed state.
-     */
-    private final Map<BlockstateJson, IdentityHashMap<BlockState, MemoEntry>> stateMemo = new IdentityHashMap<>();
-    /** Per-target memo eligibility (JSON-structure property, stable across reloads). */
-    private final Map<BlockstateJson, Boolean> memoEligibility = new IdentityHashMap<>();
+    private final Map<BlockState, Map<String, String>> propViews = new IdentityHashMap<>();
 
     private ResidentStateModel(Builder b) {
         this.block = b.block;
@@ -118,10 +105,25 @@ public final class ResidentStateModel implements BlockStateModel {
         this.predicate = b.predicate;
         this.fullModel = b.fullModel;
         this.connectionMultipart = b.connectionMultipart;
-        this.unbakedRoot = b.unbakedRoot;
-        // Validate variant keys against the typed state definition once at build time;
-        // invalid property=value keys are invalidated → builtin/missing (MissingNo).
-        BlockstateKeyValidator.validate(this.bs, this.def, describeOwner());
+        this.unbakedRoot = b.unbakedRoot != null ? b.unbakedRoot : createRoot();
+    }
+
+    /**
+     * Builds the root from the declaration this model was configured with.
+     * <p>
+     * Redirect wins over the parsed file: a redirecting block has no geometry of its own, its
+     * metadata picks another blockstate. Both branches repair the target keys against this block's
+     * typed definition, so no consumer ever sees an unvalidated mapping.
+     */
+    @Nullable
+    private BlockStateModel.UnbakedRoot createRoot() {
+        if (redirect != null) {
+            return BlockstateUnbaked.redirect(redirect, namespace, def, connectionMultipart, describeOwner());
+        }
+        if (bs != null) {
+            return BlockstateUnbaked.from(bs, def, describeOwner(), connectionMultipart);
+        }
+        return null;
     }
 
     /** Human-readable owner for validator logs. */
@@ -173,8 +175,7 @@ public final class ResidentStateModel implements BlockStateModel {
 
     @Override
     public CollectedPart collectPartsWithProps(IBlockAccess world, int x, int y, int z, int metadata) {
-        BlockstateJson target = resolveTarget(metadata);
-        if (target == null) return new CollectedPart(BlockStateModelPart.empty(), null);
+        if (unbakedRoot == null) return new CollectedPart(BlockStateModelPart.empty(), null);
 
         // Compile-window probe scratch: inside a chunk build (mixin-opened window) neighbor
         // reads of this resolution go through the per-thread (Block, meta) cache; outside a
@@ -182,6 +183,11 @@ public final class ResidentStateModel implements BlockStateModel {
         StateUpdater upd = effectiveUpdater();
         RenderPredicate pred = effectivePredicate();
         if (upd != null && world != null) world = ChunkProbeCache.wrap(world);
+
+        if (connectionMultipart && CatFrameConfig.shouldLogDebug()) {
+            CatFrame.logger.info("[ResidentPane] block={} meta={}", Block.blockRegistry.getNameForObject(block),
+                    metadata);
+        }
 
         // Render veto, typed: an independent predicate may suppress rendering for the resolved
         // state (double plant upper half with a missing block below - renderBlockDoublePlant
@@ -193,85 +199,57 @@ public final class ResidentStateModel implements BlockStateModel {
             }
         }
 
-        // Typed fast lane: one updater pass over the meta-decoded base state, then memo by the
-        // canonical (interned) result state. A miss builds the part once per distinct combination;
-        // every later position with the same combination hits the identity lookup (no props map is
-        // even built on a hit).
-        if (def != null && upd != null && isMemoEligible(target)) {
+        int positionSeed = MultipartSelector.positionSeed(x, y, z);
+        boolean worldSeeded = upd != null;
+
+        // Typed lane: the updater resolves the world-dependent state, the root memoises per
+        // interned state, and the tint payload is a per-state read-only view.
+        if (def != null) {
             BlockState base = def.getStateFromMeta(metadata);
-            BlockState resolved = upd.update(newContext(world, x, y, z, metadata), base);
-            if (resolved == null) {
-                reportUpdaterNull();
-                resolved = base;
-            }
-            return collectResolved(target, resolved, world, x, y, z, metadata);
-        }
-
-        Map<String, String> props = resolveProps(world, x, y, z, metadata);
-
-        // Static-layer memoization: the resolved property table maps to a discrete code (the
-        // full cartesian-product state index), and (target, code) → merged part is cached, so
-        // repeated positions skip matching and merging entirely. The code is recomputed per
-        // position, so neighbor changes self-heal exactly as before. Weighted-array targets
-        // are excluded (position-seeded selection must keep re-rolling), and a -1 code
-        // (missing / out-of-domain property) bypasses the memo — slow path unchanged.
-        BlockStateModelPart part = null;
-        int code = -1;
-        if (def != null && isMemoEligible(target)) {
-            syncMemoGeneration();
-            code = def.stateIndexOf(props);
-            if (code >= 0) {
-                Map<Integer, BlockStateModelPart> byCode = partMemo.get(target);
-                if (byCode != null) {
-                    part = byCode.get(code);
+            BlockState resolved = base;
+            if (upd != null) {
+                resolved = upd.update(newContext(world, x, y, z, metadata), base);
+                if (resolved == null) {
+                    reportUpdaterNull();
+                    resolved = base;
                 }
             }
+            StateAddress address = StateAddress.ofState(resolved, metadata, positionSeed, worldSeeded);
+            BlockStateModel model = unbakedRoot.bake(address, ModelBaker.DEFAULT_CONTEXT);
+            BlockStateModelPart part = model != null
+                    ? model.collectParts(world, x, y, z, metadata)
+                    : BlockStateModelPart.empty();
+            return new CollectedPart(part, propsView(resolved));
         }
 
-        if (part != null) {
-            // Memo hit: props still flow out as the read-only tint view — exposure unchanged
-            Map<String, String> exposed = (props == null || props.isEmpty())
-                    ? null : Collections.unmodifiableMap(props);
-            return new CollectedPart(part, exposed);
-        }
-
-        if (connectionMultipart || target.variants != null || target.multipart != null) {
-            part = collectForProps(world, x, y, z, metadata, target, props);
-        } else {
-            part = BlockStateModelPart.empty();
-        }
-
-        if (code >= 0) {
-            partMemo.computeIfAbsent(target, k -> new HashMap<>()).put(code, part);
-        }
-
-        // After matching, wrap a read-only view carried along with the submission (guards
-        // against extension tampering); stays null when props is null or empty (a plain
-        // block with no definition and no provider props), at zero extra cost.
+        // No typed definition: the provider's per-position table (when it supplies one) is the
+        // only property source; otherwise the legacy metadata key chain applies.
+        Map<String, String> props = resolveProps(world, x, y, z, metadata);
+        StateAddress address = props != null
+                ? StateAddress.ofProps(props, metadata, positionSeed, worldSeeded)
+                : StateAddress.ofMeta(metadata, positionSeed, worldSeeded);
+        BlockStateModel model = unbakedRoot.bake(address, ModelBaker.DEFAULT_CONTEXT);
+        BlockStateModelPart part = model != null
+                ? model.collectParts(world, x, y, z, metadata)
+                : BlockStateModelPart.empty();
         Map<String, String> exposed = (props == null || props.isEmpty())
                 ? null : Collections.unmodifiableMap(props);
         return new CollectedPart(part, exposed);
     }
 
     /**
-     * Shared typed fast lane: keys the canonical resolved state against the target blockstate's
-     * identity memo, building the part once per distinct state combination.
+     * Read-only property view of a resolved state, cached by state identity: the state determines
+     * its own property table, so this never has to be invalidated with the bake cache.
      */
-    private CollectedPart collectResolved(BlockstateJson target, BlockState resolved,
-                                          IBlockAccess world, int x, int y, int z, int metadata) {
-        syncMemoGeneration();
-        IdentityHashMap<BlockState, MemoEntry> byState = stateMemo.get(target);
-        MemoEntry hit = (byState == null) ? null : byState.get(resolved);
-        if (hit != null) {
-            return new CollectedPart(hit.part, hit.propsView);
-        }
-        Map<String, String> jumpedProps = propsFromState(resolved);
-        BlockStateModelPart jumped = collectForProps(world, x, y, z, metadata, target, jumpedProps);
-        Map<String, String> jumpedView = jumpedProps.isEmpty()
-                ? null : Collections.unmodifiableMap(jumpedProps);
-        stateMemo.computeIfAbsent(target, k -> new IdentityHashMap<BlockState, MemoEntry>())
-                .put(resolved, new MemoEntry(jumped, jumpedView));
-        return new CollectedPart(jumped, jumpedView);
+    @Nullable
+    private Map<String, String> propsView(BlockState state) {
+        // containsKey, not a null check: a state without properties has a null view, which is a
+        // legitimate cached value and must not be recomputed on every submission.
+        if (propViews.containsKey(state)) return propViews.get(state);
+        Map<String, String> props = VariantSelector.propsFromState(state);
+        Map<String, String> view = props.isEmpty() ? null : Collections.unmodifiableMap(props);
+        propViews.put(state, view);
+        return view;
     }
 
     @Override
@@ -284,32 +262,55 @@ public final class ResidentStateModel implements BlockStateModel {
     /**
      * Particle icon resolution (model-driven, aligned with 26.1.2 BlockStateModel#particleMaterial).
      * <p>
-     * Uses the same matching logic as {@link #collectPartsWithProps} but without world/coordinate
-     * context (the block may already be removed when break particles are generated): variants use
-     * {@code metadata * 31} to determine the seed, and resolution failure follows the same fallback
-     * chain as collectVariants (meta-0 variant → builtin/missing); multipart / connection multipart
-     * take the model of the **first resolvable case** (26.1.2 first-selector semantics, independent
-     * of the property matching result).
+     * The bound root answers for the coordinate-free lane: variants use {@code metadata * 31} as the
+     * selection seed with the meta-0 → {@code builtin/missing} fallback chain, multipart takes the
+     * model of the <b>first resolvable case</b> (26.1.2 first-selector semantics, independent of the
+     * property matching result). Both are the root's own rules, so a redirecting block resolves
+     * through its target exactly as it renders.
+     * <p>
+     * {@link IBlockStateProvider} blocks keep the parsed-file chain below: their properties come
+     * from the block instance, which a root built without a typed definition cannot query.
      */
     @Override
     public IIcon particleIcon(int metadata) {
-        BlockstateJson target = resolveTarget(metadata);
-        if (target == null) return null;
-
-        // Bound unbaked root owns the "first resolvable selector" chain. Skipped for redirect
-        // targets (the root was built from this block's own JSON) and for provider blocks (their
-        // properties come from the block instance, which the root cannot reach).
-        if (unbakedRoot != null && redirect == null && !(block instanceof IBlockStateProvider)) {
-            BlockStateModel rooted = unbakedRoot.bake(metadata, ModelBaker.DEFAULT_CONTEXT);
+        // A redirecting block has no geometry of its own: its root answers for the target, and must
+        // do so even when the block also implements IBlockStateProvider (the provider's table
+        // belongs to this block, not to the target file).
+        if (unbakedRoot != null && (redirect != null || !(block instanceof IBlockStateProvider))) {
+            BlockStateModel rooted = unbakedRoot.bake(StateAddress.ofMeta(metadata), ModelBaker.DEFAULT_CONTEXT);
             if (rooted != null) return rooted.particleIcon(metadata);
         }
+        return particleFromParsedBlockstate(metadata);
+    }
 
-        if (target.variants != null) {
-            return particleFromVariant(metadata, target);
+    /**
+     * Legacy particle chain over the parsed file, used for {@link IBlockStateProvider} blocks (and
+     * as the null-root fallback): property table from the provider (queried with a null world, the
+     * block may already be gone), variants with the meta-0 / {@code builtin/missing} fallback,
+     * multipart with the first resolvable case.
+     */
+    @Nullable
+    private IIcon particleFromParsedBlockstate(int metadata) {
+        if (bs == null) return null;
+        BlockstateView view = BlockstateRepair.repair(bs, def, describeOwner());
+
+        if (view.hasVariants()) {
+            int seed = metadata * 31;
+            BlockstateJson.Variant variant = VariantSelector.select(view,
+                    resolveProps(null, 0, 0, 0, metadata), metadata, seed);
+            if (variant == null || variant.model == null) {
+                variant = VariantSelector.select(view, def != null
+                        ? VariantSelector.propsFromState(def.getStateFromMeta(0)) : null, 0, seed);
+            }
+            BlockStateModelPart part = (variant != null && variant.model != null)
+                    ? BakedModelCache.INSTANCE.get(
+                    BakedModelCache.buildKey(variant.model, variant.x, variant.y, variant.z, variant.uvlock))
+                    : BakedModelCache.INSTANCE.get(BakedModelCache.buildKey("builtin/missing", 0, 0, 0));
+            return ParticleIconResolver.fromPart(part);
         }
-        if (target.multipart != null) {
-            // 26.1.2 first-selector semantics: take the first resolvable case, no property matching filter
-            for (BlockstateJson.MultipartCase mpc : target.multipart) {
+
+        if (view.hasMultipart()) {
+            for (BlockstateJson.MultipartCase mpc : view.multipart()) {
                 if (mpc.apply == null) continue;
                 BlockstateJson.Variant v = mpc.apply.getVariant(metadata * 31);
                 if (v != null && v.model != null) {
@@ -322,153 +323,13 @@ public final class ResidentStateModel implements BlockStateModel {
         return null;
     }
 
-    /**
-     * variants path: coordinate-less seed resolution + meta-0 / builtin/missing fallback
-     * (consistent with the {@link #collectVariants} fallback chain).
-     */
-    @Nullable
-    private IIcon particleFromVariant(int metadata, BlockstateJson target) {
-        Map<String, String> props = resolveProps(null, 0, 0, 0, metadata);
-        int seed = metadata * 31;
-        BlockstateJson.Variant variant = resolveVariant(metadata, target, props, seed);
-        if (variant == null || variant.model == null) {
-            variant = resolveVariant(0, target, propsForMeta(0), seed);
-        }
-
-        BlockStateModelPart part;
-        if (variant != null && variant.model != null) {
-            part = BakedModelCache.INSTANCE.get(
-                    BakedModelCache.buildKey(variant.model, variant.x, variant.y, variant.z, variant.uvlock));
-        } else {
-            part = BakedModelCache.INSTANCE.get(BakedModelCache.buildKey("builtin/missing", 0, 0, 0));
-        }
-        return ParticleIconResolver.fromPart(part);
-    }
-
-    // ==================== Static-layer memoization (state-index joinCode) ====================
-
-    /**
-     * Drop the whole part memo when the bake-cache generation changed (resource reload /
-     * re-stitch cycle): memoized parts carry UVs baked against the previous iconMap.
-     */
-    private void syncMemoGeneration() {
-        long gen = BakedModelCache.INSTANCE.getGeneration();
-        if (gen != partMemoGeneration) {
-            partMemo.clear();
-            stateMemo.clear();
-            partMemoGeneration = gen;
-        }
-    }
-
-    /**
-     * Shared dispatch of the three collect branches (used by both the canonical-state fast
-     * lane and the string-code fallback lane).
-     */
-    private BlockStateModelPart collectForProps(IBlockAccess world, int x, int y, int z, int metadata,
-                                                BlockstateJson target, @Nullable Map<String, String> props) {
-        if (connectionMultipart) {
-            return collectConnectionMultipart(world, x, y, z, target, props);
-        }
-        if (target.variants != null) {
-            return collectVariants(world, x, y, z, metadata, target, props);
-        }
-        if (target.multipart != null) {
-            return collectMultipart(world, x, y, z, target, props);
-        }
-        return BlockStateModelPart.empty();
-    }
-
-    /** Memo value: merged part + the read-only props snapshot exposed to the tint pipeline. */
-    private static final class MemoEntry {
-        final BlockStateModelPart part;
-        @Nullable final Map<String, String> propsView;
-
-        MemoEntry(BlockStateModelPart part, @Nullable Map<String, String> propsView) {
-            this.part = part;
-            this.propsView = propsView;
-        }
-    }
-
-    /**
-     * Eligibility computed once per target blockstate: any weighted variant array makes the
-     * selection position-seeded, so its result must not be keyed by state code alone. Arrays
-     * whose weights sum to 1 always resolve to the same entry and stay eligible.
-     */
-    private boolean isMemoEligible(@Nullable BlockstateJson target) {
-        if (target == null) return false;
-        Boolean cached = memoEligibility.get(target);
-        if (cached != null) return cached;
-        boolean eligible = computeMemoEligible(target);
-        memoEligibility.put(target, eligible);
-        return eligible;
-    }
-
-    private static boolean computeMemoEligible(BlockstateJson target) {
-        if (target.variants != null) {
-            for (BlockstateJson.VariantEntry entry : target.variants.values()) {
-                if (isWeightedArray(entry)) return false;
-            }
-        }
-        if (target.multipart != null) {
-            for (BlockstateJson.MultipartCase mpc : target.multipart) {
-                if (isWeightedArray(mpc.apply)) return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean isWeightedArray(@Nullable BlockstateJson.VariantEntry entry) {
-        if (entry == null || !entry.isArray()) return false;
-        int totalWeight = 0;
-        for (BlockstateJson.Variant v : entry.list) {
-            totalWeight += Math.max(v.weight, 1);
-        }
-        return totalWeight > 1;
-    }
-
-    // ==================== Target blockstate resolution ====================
-
-    @Nullable
-    private BlockstateJson resolveTarget(int metadata) {
-        if (redirect == null) return bs;
-
-        BlockstateJson cached = redirectCache.get(metadata);
-        if (cached != null) return cached;
-
-        String targetName = redirect.redirect(metadata);
-        if (targetName == null) return null;
-
-        BlockstateJson target = null;
-        Map<String, BlockstateJson> nsMap = ModelManagerDataLoader.loadedBlockstates.get(namespace);
-        if (nsMap != null) target = nsMap.get(targetName);
-        if (target == null) {
-            target = ModelManagerDataLoader.cachedRedirectBlockstates.get(namespace + ":" + targetName);
-        }
-        if (target == null) {
-            target = ModelManagerDataLoader.loadSingleBlockstate(namespace, targetName);
-            if (target != null) {
-                if (nsMap == null) {
-                    nsMap = new HashMap<>();
-                    ModelManagerDataLoader.loadedBlockstates.put(namespace, nsMap);
-                }
-                nsMap.put(targetName, target);
-            }
-        }
-        if (target != null) {
-            // Redirect targets are resolved lazily → validate their variant keys here as well
-            BlockstateKeyValidator.validate(target, def, describeOwner());
-            redirectCache.put(metadata, target);
-        }
-        return target;
-    }
-
     // ==================== Property sources ====================
 
     @Nullable
     private Map<String, String> resolveProps(IBlockAccess world, int x, int y, int z, int metadata) {
         if (def != null) {
             BlockState state = def.getStateFromMeta(metadata);
-            return propsFromState(state);
+            return VariantSelector.propsFromState(state);
         }
         // Without a typed definition, fall back to the legacy provider: call
         // getStateProperties per render, restoring IBlockStateProvider's dynamic property
@@ -482,87 +343,6 @@ public final class ResidentStateModel implements BlockStateModel {
             if (providerProps != null && !providerProps.isEmpty()) return providerProps;
         }
         return null;
-    }
-
-    private static Map<String, String> propsFromState(BlockState state) {
-        return VariantSelector.propsFromState(state);
-    }
-
-    // ==================== variants matching (BakedModelCache flattening) ====================
-
-    private BlockStateModelPart collectVariants(IBlockAccess world, int x, int y, int z,
-                                                int metadata, BlockstateJson target,
-                                                @Nullable Map<String, String> props) {
-        // a world-reading updater (e.g. stairs) produces weighted randomness by position; a pure mapper/def uses the meta seed (preserving prior behavior)
-        int seed = (effectiveUpdater() != null)
-                ? MultipartSelector.positionSeed(x, y, z) : (metadata * 31);
-        BlockstateJson.Variant variant = resolveVariant(metadata, target, props, seed);
-        if (variant == null || variant.model == null) {
-            // Fall back to the meta 0 variant
-            variant = resolveVariant(0, target, propsForMeta(0), seed);
-        }
-
-        String modelPath;
-        float rotX, rotY, rotZ;
-        boolean uvlock;
-        if (variant != null && variant.model != null) {
-            modelPath = variant.model;
-            rotX = variant.x;
-            rotY = variant.y;
-            rotZ = variant.z;
-            uvlock = variant.uvlock;
-        } else {
-            modelPath = "builtin/missing";
-            rotX = 0;
-            rotY = 0;
-            rotZ = 0;
-            uvlock = false;
-        }
-
-        String cacheKey = BakedModelCache.buildKey(modelPath, rotX, rotY, rotZ, uvlock);
-        BlockStateModelPart part = BakedModelCache.INSTANCE.get(cacheKey);
-        return part != null ? part : BlockStateModelPart.empty();
-    }
-
-    @Nullable
-    private Map<String, String> propsForMeta(int metadata) {
-        if (def != null) return propsFromState(def.getStateFromMeta(metadata));
-        return null;
-    }
-
-    @Nullable
-    private BlockstateJson.Variant resolveVariant(int metadata, BlockstateJson target,
-                                                  @Nullable Map<String, String> props, int seed) {
-        // Key chain shared with the unbaked layer's variants root (VariantSelector).
-        return VariantSelector.select(target, props, metadata, seed);
-    }
-
-    // ==================== Regular multipart matching (flattening) ====================
-
-    private BlockStateModelPart collectMultipart(IBlockAccess world, int x, int y, int z,
-                                                 BlockstateJson target,
-                                                 @Nullable Map<String, String> props) {
-        // Shared flat merge (condition matching + bake-cache lookup) — see MultipartSelector
-        return MultipartSelector.mergeFlat(target.multipart, props, MultipartSelector.positionSeed(x, y, z));
-    }
-
-    // ==================== Connection multipart (pane, face-map merge + AtlasGuard) ====================
-
-    private BlockStateModelPart collectConnectionMultipart(IBlockAccess world, int x, int y, int z,
-                                                           BlockstateJson target,
-                                                           @Nullable Map<String, String> props) {
-        if (target.multipart == null) return BlockStateModelPart.empty();
-        Map<String, String> matchProps = (props != null) ? props : Collections.emptyMap();
-
-        if (CatFrameConfig.shouldLogDebug()) {
-            CatFrame.logger.info("[ResidentPane] block={} props={} cases={}",
-                    Block.blockRegistry.getNameForObject(block), matchProps,
-                    target.multipart.size());
-        }
-
-        // Shared face-preserving merge (AtlasGuard + per-Direction bucketing) — see MultipartSelector
-        return MultipartSelector.mergeByFace(target.multipart, matchProps,
-                MultipartSelector.positionSeed(x, y, z));
     }
 
     // ==================== Builder ====================
@@ -593,9 +373,11 @@ public final class ResidentStateModel implements BlockStateModel {
         }
 
         /**
-         * Binds the unbaked root for the particle lane. The parsed JSON remains required for
-         * {@code collectParts} (keyed lookup + validator repair); callers that build both pass them
-         * together, see {@code ModelSpec#buildBlockModel}.
+         * Overrides the root the constructor would build from {@link #blockstate} / {@link #redirect}.
+         * <p>
+         * Optional: {@code build()} builds the root itself, so a caller that only declares the
+         * blockstate still gets the same resolution lane. Use this only to hand in a root that was
+         * configured outside the builder.
          */
         public Builder unbaked(BlockStateModel.UnbakedRoot root) {
             this.unbakedRoot = root;

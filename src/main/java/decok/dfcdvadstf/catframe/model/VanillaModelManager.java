@@ -10,7 +10,6 @@ import decok.dfcdvadstf.catframe.model.render.pipeline.WorldTranslucentPasses;
 import decok.dfcdvadstf.catframe.model.render.extension.tint.TintRegistry;
 import decok.dfcdvadstf.catframe.model.state.*;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
-import decok.dfcdvadstf.catframe.model.state.unbaked.BlockstateUnbaked;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import decok.dfcdvadstf.catframe.model.state.item.tint.ItemStateTintBridge;
@@ -140,6 +139,9 @@ public class VanillaModelManager {
             // oversized flags are fully derived from loadedOversizedItems and rebuilt below —
             // clear to avoid stale entries surviving re-registration (e.g. after pack removal)
             ModelRegistry.oversizedItems.clear();
+            // Repaired blockstate views are bound to the definitions being replaced below
+            // (Models.materialize re-registers them), so they must be dropped first.
+            BlockstateRepair.clear();
 
             // Step 0: materialize the declarative Models spec (typed resident table)
             Models.materialize();
@@ -370,10 +372,11 @@ public class VanillaModelManager {
             if (block instanceof IBlockStateProvider) {
                 BlockStateInheritance.resolveAndRegister(block);
             }
-            // Rotation angle validation is definition-independent and must run here too:
-            // blocks without a typed BlockStateDefinition never reach
-            // BlockstateKeyValidator.validate() (no-op when def == null), and this method
-            // is the single choke point of every resident blockstate registration.
+            // Rotation angles are definition-independent and are already checked when the file
+            // is parsed (ModelManagerDataLoader.readBlockstate), so every blockstate — including
+            // redirect targets, which never pass through BlockstateKeyValidator.validate() — has
+            // been repaired before this point. Repeating it here is an idempotent no-op kept as a
+            // belt-and-braces guard for blockstates handed in without going through that reader.
             BlockstateKeyValidator.validateRotations(bs, blockId);
             IMetadataBlockstateRedirect redirect = ModelManagerDataLoader.blockstateRedirects.get(block);
 
@@ -390,8 +393,7 @@ public class VanillaModelManager {
             // attribute-less fallback chain. null is a no-op (unchanged behavior).
             BlockStateDefinition<?> definition = ModelRegistry.getStateDefinition(block);
             ResidentStateModel.Builder nb = ResidentStateModel.builder(block).blockstate(bs)
-                    .stateDefinition(definition)
-                    .unbaked(BlockstateUnbaked.from(bs, definition));
+                    .stateDefinition(definition);
             ModelRegistry.registeredBlockModels.put(block, nb.build());
         }
 

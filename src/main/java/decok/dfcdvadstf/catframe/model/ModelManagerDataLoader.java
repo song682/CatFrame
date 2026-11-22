@@ -628,6 +628,12 @@ public class ModelManagerDataLoader {
      * <p>
      * Shared file-access layer for both loading paths; callers decide where the
      * referenced model textures go (global pending sets or a task-local collection).
+     * <p>
+     * Rotation-angle repair runs here because it is definition-independent and this is the only
+     * point where the parsed object is still thread-confined: every blockstate — including redirect
+     * targets and files loaded on a worker thread — is repaired exactly once, before it can be
+     * shared. The semantic repair (property=value validity) cannot run here, since the typed
+     * definitions only exist at registration time.
      */
     @Nullable
     public static BlockstateJson readBlockstate(String namespace, String blockName) {
@@ -637,6 +643,7 @@ public class ModelManagerDataLoader {
             InputStreamReader reader = new InputStreamReader(stream);
             BlockstateJson bs = blockstateGson.fromJson(reader, BlockstateJson.class);
             if (bs != null) {
+                BlockstateKeyValidator.validateRotations(bs, namespace + ":" + blockName);
                 CatFrame.logger.debug("Loaded blockstate: {}/{}", namespace, blockName);
             }
             return bs;

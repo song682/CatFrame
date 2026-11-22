@@ -128,7 +128,7 @@ public class MultipartSelector {
     /**
      * Flat merge through an explicit baking context.
      * <p>
-     * Added for the unbaked layer: {@code MultipartUnbaked} must resolve its leaves through the
+     * Added for the unbaked layer: {@code MultipartRootUnbaked} must resolve its leaves through the
      * context it was baked with, while keeping this single merge implementation so the resident
      * lane and the unbaked lane cannot diverge.
      *

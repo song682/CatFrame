@@ -190,24 +190,34 @@ public interface BlockStateModel {
      * Blockstate-level unbaked root (26.1.2 {@code BlockStateModel.UnbakedRoot}).
      * <p>
      * One root represents a whole blockstate file; baking it yields the model for one state. The
-     * state is addressed by block metadata here, because metadata is this repository's runtime
-     * addressing (26.1.2 uses a {@code BlockState} instance, which carries the already-resolved
-     * properties; see {@code ResidentStateModel} for why the property-driven lane cannot use it).
+     * state is addressed by a {@link StateAddress}, because this repository has three property
+     * sources (interned state, provider table, bare metadata) while 26.1.2 only needs the first.
      */
     interface UnbakedRoot {
         /**
-         * Bakes the model for one metadata value.
+         * Bakes the model for one addressed state.
          * <p>
-         * Implementations in this repository keep the resulting model metadata-generic — the
-         * property table is derived per {@code collectParts} call — so the metadata argument only
-         * selects the visual-equality group. 26.1.2's {@code SimpleCachedUnbakedRoot} likewise
-         * ignores the state it is handed.
+         * The root owns the memo for its own states: it may return the same model for two
+         * addresses that resolve to the same visual result, and must return a model whose
+         * {@code collectParts} reproduces exactly the geometry the address implies.
+         *
+         * @param address the resolved state address
+         * @param context the baking context (leaf bake cache + shared-operation memo)
+         * @return the baked model
+         */
+        BlockStateModel bake(StateAddress address, BakingContext context);
+
+        /**
+         * Convenience for the coordinate-free lane (particle icon resolution, which runs after the
+         * block may already be gone): addresses the state by metadata alone.
          *
          * @param metadata block metadata
          * @param context  the baking context
          * @return the baked model
          */
-        BlockStateModel bake(int metadata, BakingContext context);
+        default BlockStateModel bake(int metadata, BakingContext context) {
+            return bake(StateAddress.ofMeta(metadata), context);
+        }
 
         /**
          * Identity group for render-cache equality: two states of the same root that resolve to the
@@ -246,7 +256,7 @@ public interface BlockStateModel {
         }
 
         @Override
-        public BlockStateModel bake(int metadata, BakingContext context) {
+        public BlockStateModel bake(StateAddress address, BakingContext context) {
             return context.compute(bakingKey);
         }
 

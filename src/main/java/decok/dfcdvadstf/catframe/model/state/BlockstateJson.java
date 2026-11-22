@@ -98,9 +98,9 @@ public class BlockstateJson {
     /**
      * Deliver the single variant or every array variant of one entry.
      * <p>
-     * Public so the unbaked layer can walk a sub-structure it holds
-     * ({@code WeightedVariantsUnbaked} / {@code MultipartUnbaked}) through the same unwrapping the
-     * whole-file walk uses — the {@code single} vs {@code list} duality is decided by
+     * Public so the blockstate roots can walk a sub-structure they hold
+     * ({@code MultipartRootUnbaked}'s case list) through the same unwrapping the whole-file walk
+     * uses — the {@code single} vs {@code list} duality is decided by
      * {@link VariantEntryDeserializer}, and re-deriving it on the consumer side is how the two
      * paths would drift apart.
      *

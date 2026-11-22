@@ -26,31 +26,32 @@ public final class VariantSelector {
     }
 
     /**
-     * Selects the variant for a state.
+     * Selects the variant for a state, reading the repaired {@link BlockstateView} rather than the
+     * parsed file, so every lane sees the same (already validated) mapping.
      *
-     * @param target   the blockstate file (its {@code variants} table is consulted)
+     * @param view     the repaired view of the blockstate file (its {@code variants} table is consulted)
      * @param props    the resolved property table, or null when no typed definition applies
      * @param metadata the block metadata (used for the legacy key chain when {@code props} is null)
      * @param seed     selection seed for weighted variant arrays
      * @return the selected variant, or null when nothing matches
      */
     @Nullable
-    public static BlockstateJson.Variant select(@Nullable BlockstateJson target,
+    public static BlockstateJson.Variant select(@Nullable BlockstateView view,
                                                 @Nullable Map<String, String> props,
                                                 int metadata, int seed) {
-        if (target == null || target.variants == null) return null;
+        if (view == null || view.variants() == null) return null;
 
         String variantKey;
         if (props != null) {
             variantKey = RenderDispatcher.buildVariantKey(props);
-        } else if (hasMetaVariantKeys(target)) {
+        } else if (hasMetaVariantKeys(view)) {
             variantKey = "meta=" + metadata;
         } else {
-            variantKey = findNumberKeyForMeta(target, metadata);
+            variantKey = findNumberKeyForMeta(view, metadata);
         }
 
-        BlockstateJson.VariantEntry entry = target.variants.get(variantKey);
-        if (entry == null) entry = target.variants.get("normal");
+        BlockstateJson.VariantEntry entry = view.variant(variantKey);
+        if (entry == null) entry = view.variant("normal");
         if (entry == null) return null;
 
         return entry.getVariant(seed);
@@ -59,9 +60,9 @@ public final class VariantSelector {
     /**
      * Whether the {@code variants} table uses this project's {@code "meta=<n>"} key convention.
      */
-    public static boolean hasMetaVariantKeys(@Nullable BlockstateJson target) {
-        if (target == null || target.variants == null) return false;
-        for (String key : target.variants.keySet()) {
+    public static boolean hasMetaVariantKeys(@Nullable BlockstateView view) {
+        if (view == null || view.variants() == null) return false;
+        for (String key : view.variants().keySet()) {
             if (key != null && key.startsWith("meta=")) {
                 try {
                     Integer.parseInt(key.substring(5));
@@ -77,12 +78,12 @@ public final class VariantSelector {
      * Legacy key lookup for metadata without a typed definition: the numeric key for this metadata,
      * else {@code "normal"}, else the first declared key.
      */
-    public static String findNumberKeyForMeta(@Nullable BlockstateJson target, int meta) {
-        if (target == null || target.variants == null) return "normal";
+    public static String findNumberKeyForMeta(@Nullable BlockstateView view, int meta) {
+        if (view == null || view.variants() == null) return "normal";
         String metaStr = String.valueOf(meta);
-        if (target.variants.containsKey(metaStr)) return metaStr;
-        if (target.variants.containsKey("normal")) return "normal";
-        return target.variants.keySet().stream().findFirst().orElse("normal");
+        if (view.variant(metaStr) != null) return metaStr;
+        if (view.variant("normal") != null) return "normal";
+        return view.variants().keySet().stream().findFirst().orElse("normal");
     }
 
     /**

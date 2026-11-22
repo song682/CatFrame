@@ -68,6 +68,15 @@ public interface BakingContext {
     <T> T compute(SharedKey<T> key);
 
     /**
+     * The bake-cache generation this context currently serves. It changes on every resource
+     * reload / re-stitch, so a memo held outside this interface (a blockstate root keeps one)
+     * can drop its entries by comparing the value it was filled under with this one.
+     *
+     * @return the current bake-cache generation
+     */
+    long generation();
+
+    /**
      * A deferred computation shared through {@link BakingContext#compute}. Counterpart of 26.1.2
      * {@code ModelBaker.SharedOperationKey}.
      */

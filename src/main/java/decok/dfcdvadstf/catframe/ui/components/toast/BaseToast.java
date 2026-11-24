@@ -7,8 +7,11 @@ import decok.dfcdvadstf.catframe.ui.components.AbstractComponent;
 import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
+
+import javax.annotation.Nullable;
 
 /**
  * <p>
@@ -27,6 +30,15 @@ public abstract class BaseToast extends AbstractComponent implements Toast {
     /** Border colour */
     protected static final int BORDER_COLOR = 0xFF555555;
 
+    /** Icon slot left inset (px) */
+    protected static final int ICON_PADDING = 4;
+
+    /** Gap between the icon slot and the content (px) */
+    protected static final int ICON_GAP = 4;
+
+    /** Plain content inset used when no icon is shown (px) */
+    protected static final int CONTENT_INSET = 12;
+
     /** Default toast background texture */
     protected static final ResourceLocation DEFAULT_TOAST_TEXTURE =
             TextureLocation.set("catframe", "gui/sprites/toast/default").build();
@@ -35,6 +47,16 @@ public abstract class BaseToast extends AbstractComponent implements Toast {
      * Background texture for this toast. Null = use solid colour fallback.
      */
     protected ResourceLocation backgroundTexture = DEFAULT_TOAST_TEXTURE;
+
+    /**
+     * Icon drawn in the reserved left slot — a texture sprite, an item stack, or any custom
+     * {@link ToastIcon}. Null = no icon slot and the content starts at {@link #CONTENT_INSET}.
+     */
+    @Nullable
+    protected ToastIcon icon;
+
+    /** Icon slot edge length (px) */
+    protected int iconSize = ToastIcon.DEFAULT_SIZE;
 
     /** Minecraft instance */
     protected final Minecraft mc = Minecraft.getMinecraft();
@@ -72,6 +94,107 @@ public abstract class BaseToast extends AbstractComponent implements Toast {
      */
     public ResourceLocation getBackgroundTexture() {
         return backgroundTexture;
+    }
+
+    // ──── Icon API ────
+
+    /**
+     * Set the icon drawn in the reserved left slot. Accepts any {@link ToastIcon}; use
+     * {@link #setIconTexture(ResourceLocation)} or {@link #setItemIcon(ItemStack)} for the two
+     * built-in kinds.
+     *
+     * @param icon icon to draw, or null to drop the slot and reclaim its space
+     * @return this instance for chaining
+     */
+    public BaseToast setIcon(@Nullable ToastIcon icon) {
+        this.icon = icon;
+        onLayoutChanged();
+        return this;
+    }
+
+    /**
+     * Set a texture (or {@code catframe:gui} atlas sprite) as the icon.
+     *
+     * @param texture icon texture, or null to drop the slot
+     * @return this instance for chaining
+     */
+    public BaseToast setIconTexture(@Nullable ResourceLocation texture) {
+        return setIcon(ToastIcon.of(texture));
+    }
+
+    /**
+     * Set an item stack as the icon — drawn through the same GUI item pipeline (CatFrame models,
+     * special renderers, vanilla fallback) as a container slot.
+     *
+     * @param stack icon item, or null to drop the slot
+     * @return this instance for chaining
+     */
+    public BaseToast setItemIcon(@Nullable ItemStack stack) {
+        return setIcon(ToastIcon.of(stack));
+    }
+
+    /**
+     * Get the current icon.
+     *
+     * @return the icon, or null when no icon slot is reserved
+     */
+    @Nullable
+    public ToastIcon getIcon() {
+        return icon;
+    }
+
+    /**
+     * Whether an icon slot is currently reserved.
+     */
+    public boolean hasIcon() {
+        return icon != null;
+    }
+
+    /**
+     * Set the icon slot edge length.
+     *
+     * @param size edge length in GUI pixels, must be positive
+     * @return this instance for chaining
+     */
+    public BaseToast setIconSize(int size) {
+        if (size <= 0) {
+            throw new IllegalArgumentException("Icon size must be positive: " + size);
+        }
+        this.iconSize = size;
+        onLayoutChanged();
+        return this;
+    }
+
+    /**
+     * Get the icon slot edge length.
+     */
+    public int getIconSize() {
+        return iconSize;
+    }
+
+    // ──── Layout ────
+
+    /**
+     * Left edge of the content area: {@link #CONTENT_INSET} normally, pushed right past the icon
+     * slot when an icon is set.
+     */
+    protected int getContentLeft() {
+        return icon != null ? ICON_PADDING + iconSize + ICON_GAP : CONTENT_INSET;
+    }
+
+    /**
+     * Right inset, mirroring {@link #CONTENT_INSET}.
+     */
+    protected int getContentRight() {
+        return CONTENT_INSET;
+    }
+
+    /**
+     * Hook for subclasses that size themselves from their content: fired whenever the icon slot
+     * changes ({@link #setIcon}, {@link #setIconSize}), so a self-sizing Toast can grow / shrink
+     * instead of letting the icon overlap its text.
+     */
+    protected void onLayoutChanged() {
     }
 
     // ──── Sound API ────
@@ -156,8 +279,23 @@ public abstract class BaseToast extends AbstractComponent implements Toast {
     @Override
     protected void renderWidget(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         renderBackground();
+        renderIcon(graphics);
 
         renderContent(mc.fontRenderer, lastFullyVisibleForMs);
+    }
+
+    // ──── Icon rendering ────
+
+    /**
+     * Draw the icon in its reserved slot, vertically centred.
+     * <p>Runs between the background and {@link #renderContent}, so every Toast gets the same icon
+     * placement without subclass involvement.</p>
+     */
+    protected void renderIcon(GuiGraphicsExtractor graphics) {
+        if (icon == null) {
+            return;
+        }
+        icon.render(graphics, ICON_PADDING, (height - iconSize) / 2, iconSize);
     }
 
     // ──── Background rendering ────

@@ -2,9 +2,7 @@ package decok.dfcdvadstf.catframe.ui.components.toast;
 
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.util.ResourceLocation;
-import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,9 +21,6 @@ public class SystemToast extends BaseToast {
     private static final ResourceLocation SYSTEM_ICON_TEXTURE =
             TextureLocation.set("catframe", "gui/sprites/toast/icons/system").build();
 
-    /** Icon size in pixels */
-    private static final int ICON_SIZE = 16;
-
     private final SystemToastId id;
     private String title;
     private List<String> messageLines;
@@ -37,12 +32,30 @@ public class SystemToast extends BaseToast {
         this.id = id;
         this.title = title;
         setBackgroundTexture(SYSTEM_TOAST_TEXTURE);
+        // The icon slot itself is owned by BaseToast; the system glyph is just its texture
+        setIconTexture(SYSTEM_ICON_TEXTURE);
         this.messageLines = splitText(message != null ? message : "", 180);
-        this.width = Math.max(160, 30 + Math.max(
-            mc.fontRenderer.getStringWidth(title),
-            message == null ? 0 : mc.fontRenderer.getStringWidth(message)
-        ));
-        this.height = 20 + Math.max(this.messageLines.size(), 1) * 12;
+        relayout();
+    }
+
+    @Override
+    protected void onLayoutChanged() {
+        relayout();
+    }
+
+    /**
+     * Recompute the size from the current title, wrapped message and icon slot.
+     */
+    private void relayout() {
+        int titleWidth = title != null ? mc.fontRenderer.getStringWidth(title) : 0;
+        int messageWidth = 0;
+        if (messageLines != null) {
+            for (String line : messageLines) {
+                messageWidth = Math.max(messageWidth, mc.fontRenderer.getStringWidth(line));
+            }
+        }
+        this.width = Math.max(160, getContentLeft() + Math.max(titleWidth, messageWidth) + getContentRight());
+        this.height = 20 + Math.max(messageLines == null ? 0 : messageLines.size(), 1) * 12;
     }
 
     private List<String> splitText(String text, int maxWidth) {
@@ -87,27 +100,13 @@ public class SystemToast extends BaseToast {
 
     @Override
     protected void renderContent(FontRenderer fontRenderer, long fullyVisibleForMs) {
-        // Draw icon
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        mc.getTextureManager().bindTexture(SYSTEM_ICON_TEXTURE);
-        int iconY = (height - ICON_SIZE) / 2;
-        Tessellator tess = Tessellator.instance;
-        tess.startDrawingQuads();
-        tess.addVertexWithUV(1, iconY + ICON_SIZE, 0, 0, 1);
-        tess.addVertexWithUV(1 + ICON_SIZE, iconY + ICON_SIZE, 0, 1, 1);
-        tess.addVertexWithUV(1 + ICON_SIZE, iconY, 0, 1, 0);
-        tess.addVertexWithUV(1, iconY, 0, 0, 0);
-        tess.draw();
-        GL11.glDisable(GL11.GL_BLEND);
-
-        int titleX = 20;
+        int textX = getContentLeft();
         int titleY = messageLines.isEmpty() ? 12 : 7;
-        fontRenderer.drawString(title, titleX, titleY, 0xFFFFFF);
+        fontRenderer.drawString(title, textX, titleY, 0xFFFFFF);
 
         for (int i = 0; i < messageLines.size(); i++) {
             int lineY = 18 + i * 12;
-            fontRenderer.drawString(messageLines.get(i), titleX, lineY, 0x555555);
+            fontRenderer.drawString(messageLines.get(i), textX, lineY, 0x555555);
         }
     }
 
@@ -124,6 +123,7 @@ public class SystemToast extends BaseToast {
         this.title = title;
         this.messageLines = splitText(message != null ? message : "", 180);
         this.changed = true;
+        relayout();
     }
 
     public static void add(ToastManager toastManager, SystemToastId id, String title, String message) {

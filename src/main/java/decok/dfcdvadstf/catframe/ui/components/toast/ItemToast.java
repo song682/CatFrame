@@ -1,23 +1,29 @@
 package decok.dfcdvadstf.catframe.ui.components.toast;
 
-import decok.dfcdvadstf.catframe.model.ModelRegistry;
-import decok.dfcdvadstf.catframe.model.render.extension.special.SpecialRenderRegistry;
-import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
-import net.minecraft.client.renderer.RenderHelper;
-import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.item.ItemStack;
-import org.lwjgl.opengl.GL11;
 
 /**
  * <p>
  * Item Toast — displays Toast notifications with item icons.
  * </p>
+ * <p>
+ * Item drawing itself lives in the {@link BaseToast} icon slot
+ * ({@link BaseToast#setItemIcon(ItemStack)}), so this class only fixes the item-sized layout:
+ * a 2× icon plus a single-line title and description beside it.
+ * </p>
  */
 public class ItemToast extends BaseToast {
 
-    private final ItemStack itemStack;
+    /** Icon slot edge length — the item is drawn at 2× the vanilla 16 px icon */
+    private static final int ICON_SIZE = 32;
+
+    /** Toast width */
+    private static final int TOAST_WIDTH = 180;
+
+    /** Toast height */
+    private static final int TOAST_HEIGHT = 48;
+
     private final String title;
     private final String description;
     private final long displayTime;
@@ -27,12 +33,25 @@ public class ItemToast extends BaseToast {
     }
 
     public ItemToast(ItemStack itemStack, String title, String description, long displayTime) {
-        this.itemStack = itemStack;
         this.title = title;
         this.description = description;
         this.displayTime = displayTime;
-        this.width = 180;
-        this.height = 48;
+        setIconSize(ICON_SIZE);
+        setItemIcon(itemStack);
+        relayout();
+    }
+
+    @Override
+    protected void onLayoutChanged() {
+        relayout();
+    }
+
+    /**
+     * Fixed size, but never smaller than the icon slot plus its padding.
+     */
+    private void relayout() {
+        this.width = TOAST_WIDTH;
+        this.height = Math.max(TOAST_HEIGHT, iconSize + ICON_PADDING * 2);
     }
 
     @Override
@@ -43,45 +62,14 @@ public class ItemToast extends BaseToast {
 
     @Override
     protected void renderContent(FontRenderer fontRenderer, long fullyVisibleForMs) {
-        // Render item icon (32x32)
-        GL11.glPushMatrix();
-        GL11.glScalef(2.0F, 2.0F, 1.0F);
-        renderItemIcon(4, 4);
-        GL11.glPopMatrix();
+        int textX = getContentLeft();
 
         // Render title
-        fontRenderer.drawString(title, 42, 10, 0xFFFFFF);
+        fontRenderer.drawString(title, textX, 10, 0xFFFFFF);
 
         // Render description
         if (description != null) {
-            fontRenderer.drawString(description, 42, 24, 0xAAAAAA);
+            fontRenderer.drawString(description, textX, 24, 0xAAAAAA);
         }
-    }
-
-    /**
-     * Draws the toast icon at the given slot origin.
-     * <p>
-     * Items handled by the CatFrame model pipeline go through
-     * {@link GuiGraphicsExtractor#item(ItemStack, int, int)}, so an {@code oversized_in_gui} item
-     * overflows the icon slot exactly like it does in a container slot. Everything else falls back
-     * to the vanilla icon renderer — that pipeline is what draws non-CatFrame items everywhere else
-     * in the GUI, and the toast must show them too.
-     * </p>
-     */
-    private void renderItemIcon(int x, int y) {
-        if (itemStack == null || itemStack.getItem() == null) {
-            return;
-        }
-        if (ModelRegistry.hasItemModel(itemStack.getItem())
-                || SpecialRenderRegistry.getProvider(itemStack.getItem()) != null) {
-            GuiGraphicsExtractor.getInstance().item(itemStack, x, y);
-            return;
-        }
-
-        Minecraft mc = Minecraft.getMinecraft();
-        RenderHelper.enableGUIStandardItemLighting();
-        RenderItem.getInstance().renderItemAndEffectIntoGUI(
-                mc.fontRenderer, mc.getTextureManager(), itemStack, x, y);
-        RenderHelper.disableStandardItemLighting();
     }
 }

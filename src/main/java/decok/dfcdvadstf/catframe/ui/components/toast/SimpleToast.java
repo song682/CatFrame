@@ -40,18 +40,36 @@ public class SimpleToast extends BaseToast {
         this.title = title;
         this.description = description;
         this.displayTime = displayTime;
+        relayout();
+    }
 
+    @Override
+    protected void onLayoutChanged() {
+        relayout();
+    }
+
+    /**
+     * Recompute the adaptive size from the text extent plus the current icon slot, so an icon set
+     * after construction (via {@link #setIcon}/{@link #setItemIcon}) still gets its own space.
+     */
+    private void relayout() {
+        if (title == null) {
+            return;
+        }
         int titleWidth = mc.fontRenderer.getStringWidth(title);
         int descWidth = description != null ? mc.fontRenderer.getStringWidth(description) : 0;
         int textWidth = Math.max(titleWidth, descWidth);
 
-        // Adaptive sizing: shrink when content is short
-        this.width = Math.max(MIN_WIDTH, textWidth + HORIZONTAL_PADDING);
+        // Adaptive sizing: shrink when content is short; the icon slot adds to the plain padding
+        this.width = Math.max(MIN_WIDTH, textWidth + HORIZONTAL_PADDING + (getContentLeft() - CONTENT_INSET));
 
         if (description != null && !description.isEmpty()) {
             this.height = 10 + mc.fontRenderer.FONT_HEIGHT * 2 + 6;
         } else {
             this.height = VERTICAL_PADDING + mc.fontRenderer.FONT_HEIGHT;
+        }
+        if (icon != null) {
+            this.height = Math.max(this.height, iconSize + ICON_PADDING * 2);
         }
     }
 
@@ -63,7 +81,7 @@ public class SimpleToast extends BaseToast {
 
     @Override
     protected void renderContent(FontRenderer fontRenderer, long fullyVisibleForMs) {
-        int x = HORIZONTAL_PADDING / 2;
+        int x = getContentLeft();
         boolean hasDesc = description != null && !description.isEmpty();
 
         if (hasDesc) {

@@ -44,6 +44,13 @@ public abstract class BaseToast extends AbstractComponent implements Toast {
             TextureLocation.set("catframe", "gui/sprites/toast/default").build();
 
     /**
+     * Default slide-in sound — the {@code ui.toast.in} event of this mod's
+     * {@code assets/catframe/sounds.json}.
+     */
+    protected static final ResourceLocation DEFAULT_SHOW_SOUND =
+            new ResourceLocation("catframe", "ui.toast.in");
+
+    /**
      * Background texture for this toast. Null = use solid colour fallback.
      */
     protected ResourceLocation backgroundTexture = DEFAULT_TOAST_TEXTURE;
@@ -64,8 +71,10 @@ public abstract class BaseToast extends AbstractComponent implements Toast {
     /** Current wanted visibility */
     protected Visibility wantedVisibility = Visibility.HIDE;
 
-    /** Slide-in sound, null = silent */
-    protected ResourceLocation showSound;
+    /**
+     * Slide-in sound. Defaults to {@link #DEFAULT_SHOW_SOUND}; null = silent.
+     */
+    protected ResourceLocation showSound = DEFAULT_SHOW_SOUND;
 
     /** Slide-out sound, null = silent */
     protected ResourceLocation hideSound;

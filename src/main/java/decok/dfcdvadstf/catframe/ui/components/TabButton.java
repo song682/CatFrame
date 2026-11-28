@@ -23,7 +23,7 @@ import net.minecraft.client.Minecraft;
  * widget handles no clicks itself.
  * </p>
  */
-public class TabButton extends AbstractComponent.WithInactiveMessage {
+public class TabButton extends AbstractWidget.WithInactiveMessage {
 
     /**
      * Four-state sprites — correspond one-to-one with the high-version

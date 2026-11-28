@@ -17,7 +17,7 @@ import javax.annotation.Nullable;
  * {@code LoadingDotsWidget} (keeps the existing pluralised class name).
  * </p>
  */
-public class LoadingDotsWidgets extends AbstractComponent.WithInactiveMessage {
+public class LoadingDotsWidgets extends AbstractWidget.WithInactiveMessage {
 
     /**
      * Creates the widget sized to its message ({@code 9 * 3} pixels tall).

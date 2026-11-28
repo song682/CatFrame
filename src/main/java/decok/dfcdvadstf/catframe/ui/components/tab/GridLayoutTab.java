@@ -35,6 +35,10 @@ public class GridLayoutTab implements Tab {
         this.title = title;
     }
 
+    public GridLayoutTab(String title) {
+        this.title = Text.literal(title);
+    }
+
     @Override
     public Text getTabTitle() {
         return this.title;

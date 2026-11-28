@@ -14,7 +14,7 @@ import org.lwjgl.opengl.GL11;
  * {@code AbstractScrollArea}.
  * </p>
  */
-public abstract class AbstractScrollArea extends AbstractComponent {
+public abstract class AbstractScrollArea extends AbstractWidget {
 
     /** Scrollbar width constant */
     public static final int SCROLLBAR_WIDTH = 6;

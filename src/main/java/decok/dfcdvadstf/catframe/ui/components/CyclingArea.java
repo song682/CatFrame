@@ -16,14 +16,14 @@ import java.util.List;
 /**
  * <p>
  * Generic cycling area — similar to high-version Minecraft's
- * {@code CyclingButtonWidget}. Extends {@link AbstractComponent} to integrate
+ * {@code CyclingButtonWidget}. Extends {@link AbstractWidget} to integrate
  * into the unified component system. Supports textured backgrounds
  * (nine-patch stretching), click and scroll-wheel cycling, and label display.
  * </p>
  *
  * @param <T> the type of values to cycle through
  */
-public class CyclingArea<T> extends AbstractComponent {
+public class CyclingArea<T> extends AbstractWidget {
 
     // ──── Default texture ────
 

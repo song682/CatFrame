@@ -14,7 +14,7 @@ import java.util.function.Consumer;
  * Counterpart of the high-version Minecraft {@code AbstractStringWidget}.
  * </p>
  */
-public abstract class AbstractStringWidget extends AbstractComponent {
+public abstract class AbstractStringWidget extends AbstractWidget {
 
     @Nullable
     private Consumer<Style> componentClickHandler = null;

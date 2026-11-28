@@ -3,7 +3,7 @@ package decok.dfcdvadstf.catframe.ui.components.toast;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.ui.GuiDrawing;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
-import decok.dfcdvadstf.catframe.ui.components.AbstractComponent;
+import decok.dfcdvadstf.catframe.ui.components.AbstractWidget;
 import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -15,11 +15,11 @@ import javax.annotation.Nullable;
 
 /**
  * <p>
- * Base Toast implementation — extends {@link AbstractComponent} for common background
+ * Base Toast implementation — extends {@link AbstractWidget} for common background
  * rendering and basic functionality.
  * </p>
  */
-public abstract class BaseToast extends AbstractComponent implements Toast {
+public abstract class BaseToast extends AbstractWidget implements Toast {
 
     /** Default display time (ms) */
     protected static final long DEFAULT_DISPLAY_TIME = 5000L;

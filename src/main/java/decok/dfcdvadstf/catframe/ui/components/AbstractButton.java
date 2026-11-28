@@ -18,12 +18,12 @@ import org.lwjgl.opengl.GL11;
  * Counterpart of the high-version Minecraft {@code AbstractButton}.
  * </p>
  * <p>
- * Extends {@link AbstractComponent.WithInactiveMessage}, so the button's message and its
+ * Extends {@link AbstractWidget.WithInactiveMessage}, so the button's message and its
  * inactive graying are managed by the base class — mirrors 26.1.2
  * {@code AbstractButton extends AbstractWidget.WithInactiveMessage}.
  * </p>
  */
-public abstract class AbstractButton extends AbstractComponent.WithInactiveMessage {
+public abstract class AbstractButton extends AbstractWidget.WithInactiveMessage {
 
     protected boolean wasHovered;
     protected long lastClickTime;

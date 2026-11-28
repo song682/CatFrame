@@ -15,7 +15,7 @@ import org.lwjgl.input.Keyboard;
  * <p>
  * Abstract slider button — counterpart of the 26.1.2
  * {@code AbstractSliderButton}. Extends
- * {@link AbstractComponent.WithInactiveMessage}; subclasses implement the
+ * {@link AbstractWidget.WithInactiveMessage}; subclasses implement the
  * {@link #updateMessage()} and {@link #applyValue()} hooks, and the normalized
  * value ranges over {@code [0.0, 1.0]}.
  * </p>
@@ -33,7 +33,7 @@ import org.lwjgl.input.Keyboard;
  * </ul>
  * </p>
  */
-public abstract class AbstractSilderButton extends AbstractComponent.WithInactiveMessage {
+public abstract class AbstractSilderButton extends AbstractWidget.WithInactiveMessage {
 
     private static final ResourceLocation SLIDER_SPRITE = TextureLocation.set("catframe", "gui/sprites/widgets/silder").build();
     private static final ResourceLocation HIGHLIGHTED_SLIDER_SPRITE = TextureLocation.set("catframe", "gui/sprites/widgets/silder_highlighted").build();

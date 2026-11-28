@@ -1,7 +1,7 @@
 package decok.dfcdvadstf.catframe.ui.components.toast;
 
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
-import decok.dfcdvadstf.catframe.ui.components.AbstractComponent;
+import decok.dfcdvadstf.catframe.ui.components.AbstractWidget;
 import decok.dfcdvadstf.catframe.ui.overlay.Overlay;
 import decok.dfcdvadstf.catframe.ui.overlay.OverlayContext;
 import decok.dfcdvadstf.catframe.ui.overlay.OverlayManager;
@@ -33,7 +33,7 @@ import net.minecraft.client.Minecraft;
  * {@link ToastManager}.
  * </p>
  */
-public class ToastOverlay extends AbstractComponent implements Overlay {
+public class ToastOverlay extends AbstractWidget implements Overlay {
 
     /** Singleton instance */
     public static final ToastOverlay INSTANCE = new ToastOverlay();

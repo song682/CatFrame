@@ -1,6 +1,6 @@
 package decok.dfcdvadstf.catframe.ui.components.events;
 
-import decok.dfcdvadstf.catframe.ui.components.AbstractComponent;
+import decok.dfcdvadstf.catframe.ui.components.AbstractWidget;
 import decok.dfcdvadstf.catframe.ui.navigation.FocusNavigationEvent;
 
 import javax.annotation.Nullable;
@@ -17,7 +17,7 @@ import javax.annotation.Nullable;
  * implements {@link ContainerEventHandler}.
  * </p>
  */
-public abstract class AbstractContainerEventHandler extends AbstractComponent implements ContainerEventHandler {
+public abstract class AbstractContainerEventHandler extends AbstractWidget implements ContainerEventHandler {
 
     @Nullable
     private GuiEventListener focusedChild;

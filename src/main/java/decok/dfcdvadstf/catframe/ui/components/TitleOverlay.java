@@ -57,7 +57,7 @@ import javax.annotation.Nullable;
  * Raw JSON text can be parsed beforehand with {@link Text#fromJson(String)}.
  * </p>
  */
-public class TitleOverlay extends AbstractComponent implements Overlay {
+public class TitleOverlay extends AbstractWidget implements Overlay {
 
     /** Singleton instance */
     public static final TitleOverlay INSTANCE = new TitleOverlay();

@@ -37,7 +37,7 @@ import java.awt.*;
  *   <li>{@code Gui.extractOverlayMessage()} → {@link #renderWidget(GuiGraphicsExtractor, int, int, float)}</li>
  * </ul>
  */
-public class ActionBarOverlay extends AbstractComponent implements Overlay {
+public class ActionBarOverlay extends AbstractWidget implements Overlay {
 
     /** Singleton instance */
     public static final ActionBarOverlay INSTANCE = new ActionBarOverlay();

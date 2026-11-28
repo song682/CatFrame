@@ -23,7 +23,7 @@ import org.lwjgl.opengl.GL11;
  * // In mouseClicked / keyTyped: do nothing (panel blocks input)
  * }</pre>
  */
-public class WaitingPanel extends AbstractComponent {
+public class WaitingPanel extends AbstractWidget {
 
     /** Panel dimensions */
     private static final int PANEL_WIDTH = 140;

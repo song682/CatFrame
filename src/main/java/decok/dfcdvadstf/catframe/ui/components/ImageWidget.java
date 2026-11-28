@@ -7,7 +7,7 @@ import net.minecraft.util.ResourceLocation;
 /**
  * <p>
  * Image display widget — counterpart of the high-version Minecraft
- * {@code ImageWidget}. Abstract base extending {@link AbstractComponent};
+ * {@code ImageWidget}. Abstract base extending {@link AbstractWidget};
  * display-only: it does not respond to any interaction (not clickable, no
  * focus, {@link #isActive()} is always false). Two variants are provided:
  * {@code texture} (whole texture, pixel-perfect integer upscaling from the
@@ -15,7 +15,7 @@ import net.minecraft.util.ResourceLocation;
  * both support runtime texture updates.
  * </p>
  */
-public abstract class ImageWidget extends AbstractComponent {
+public abstract class ImageWidget extends AbstractWidget {
 
     private ImageWidget(int x, int y, int width, int height) {
         super(x, y, width, height);

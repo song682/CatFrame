@@ -19,7 +19,7 @@ import javax.annotation.Nullable;
  * {@code AbstractWidget implements Renderable}).
  * </p>
  */
-public abstract class AbstractComponent implements GuiEventListener, Renderable, ILayout {
+public abstract class AbstractWidget implements GuiEventListener, Renderable, ILayout {
 
     protected int x;
     protected int y;
@@ -41,10 +41,10 @@ public abstract class AbstractComponent implements GuiEventListener, Renderable,
 
     // ──── Constructors ────
 
-    public AbstractComponent() {
+    public AbstractWidget() {
     }
 
-    public AbstractComponent(int x, int y, int width, int height) {
+    public AbstractWidget(int x, int y, int width, int height) {
         this.x = x;
         this.y = y;
         this.width = width;
@@ -230,9 +230,9 @@ public abstract class AbstractComponent implements GuiEventListener, Renderable,
     public boolean equals(Object o) {
         if (this == o)
             return true;
-        if (!(o instanceof AbstractComponent))
+        if (!(o instanceof AbstractWidget))
             return false;
-        AbstractComponent that = (AbstractComponent) o;
+        AbstractWidget that = (AbstractWidget) o;
         return x == that.x && y == that.y && width == that.width && height == that.height;
     }
 
@@ -245,7 +245,7 @@ public abstract class AbstractComponent implements GuiEventListener, Renderable,
         return result;
     }
 
-    public abstract static class WithInactiveMessage extends AbstractComponent {
+    public abstract static class WithInactiveMessage extends AbstractWidget {
 
         private Text message;
         private Text inactiveMessage;

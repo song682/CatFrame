@@ -19,26 +19,26 @@ import java.util.Objects;
  * 1.7.10 has no pose stack; the equivalent of the high version's
  * {@code pose().translate} is to temporarily relocate the icon before drawing
  * and restore it afterwards, hence the icon must be a repositionable
- * {@link AbstractComponent}.
+ * {@link AbstractWidget}.
  * </p>
  */
 public class IconedButton extends Button {
 
     /** the icon widget drawn centred inside the button */
-    private final AbstractComponent icon;
+    private final AbstractWidget icon;
 
     /**
      * Creates an icon button sized by the icon — counterpart of the high-version
      * {@code IconButton(int, int, Renderable, OnPress, Component)} constructor.
      */
-    public IconedButton(int x, int y, Text message, AbstractComponent icon, OnPress onPress) {
+    public IconedButton(int x, int y, Text message, AbstractWidget icon, OnPress onPress) {
         this(x, y, Objects.requireNonNull(icon, "icon").getWidth(), icon.getHeight(), message, icon, onPress);
     }
 
     /**
      * Full constructor — explicit button size, icon drawn centred.
      */
-    public IconedButton(int x, int y, int width, int height, Text message, AbstractComponent icon, OnPress onPress) {
+    public IconedButton(int x, int y, int width, int height, Text message, AbstractWidget icon, OnPress onPress) {
         super(x, y, width, height, message, onPress);
         this.icon = Objects.requireNonNull(icon, "icon");
     }
@@ -47,14 +47,14 @@ public class IconedButton extends Button {
      * Creates a new IconedButton builder — counterpart of the high-version
      * construction entry.
      */
-    public static Builder builder(Text message, AbstractComponent icon, OnPress onPress) {
+    public static Builder builder(Text message, AbstractWidget icon, OnPress onPress) {
         return new Builder(message, icon, onPress);
     }
 
     /**
      * Returns the current icon widget.
      */
-    public AbstractComponent getIcon() {
+    public AbstractWidget getIcon() {
         return icon;
     }
 
@@ -93,7 +93,7 @@ public class IconedButton extends Button {
      */
     public static class Builder {
         private final Text message;
-        private final AbstractComponent icon;
+        private final AbstractWidget icon;
         private final OnPress onPress;
         private int x;
         private int y;
@@ -101,7 +101,7 @@ public class IconedButton extends Button {
         private int height = DEFAULT_HEIGHT;
         private boolean useVanillaTexture = false;
 
-        public Builder(Text message, AbstractComponent icon, OnPress onPress) {
+        public Builder(Text message, AbstractWidget icon, OnPress onPress) {
             this.message = message;
             this.icon = Objects.requireNonNull(icon, "icon");
             this.onPress = onPress;

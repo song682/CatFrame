@@ -287,6 +287,10 @@ public class GuiGraphicsExtractor {
         }
     }
 
+    public static void drawPlain(int left, int top, int right, int bottom, int color) {
+        GuiDrawing.drawRect(left, top, right, bottom, color);
+    }
+
     /**
      * {@link ItemGuiDrawer} internal implementation — delegates to {@link #drawItemModel},
      * allowing the PiP package's {@link OversizedItemPipRenderer} to reuse item rendering logic

@@ -41,8 +41,16 @@ public abstract class AbstractLayout implements Layout {
     protected int y;
     protected int width;
     protected int height;
-    protected int padding = 4;
-    protected int spacing = 2;
+    /**
+     * Container-level insets — opt-in only. Both default to 0 so that a layout's
+     * bounds stay equal to its children's bounding box, matching the vanilla
+     * layouts this toolkit is ported from (which carry no container padding).
+     * Subclasses that honour them (LinearLayout, EqualSpacingLayout,
+     * SimpleLayout) must be configured explicitly via {@link #setPadding(int)} /
+     * {@link #setSpacing(int)}.
+     */
+    protected int padding = 0;
+    protected int spacing = 0;
 
     // ──── Position ────
 

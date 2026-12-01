@@ -71,29 +71,34 @@ public enum RenderPhase {
     }
 
     /**
-     * Maps this render phase to the JSON model display key.
+     * Maps this render phase to the modern {@link DisplayContext}.
      * <p>
-     * [S2] 1.7.10 currently has no offhand system, so only the righthand
-     * variants are mapped.
+     * This is the single source of truth for the phase &rarr; display-context mapping: both the
+     * {@code display_context} decision-tree property (model selection) and the display-transform
+     * lookup (model rendering) consume it, so the two can no longer drift apart.
+     * <p>
+     * [S2] 1.7.10 currently has no off-hand system and no shelf, so only the right-hand
+     * variants (plus gui / ground / fixed / head) are mapped; block phases have no display
+     * context and return {@code null}.
      *
-     * @return display key (e.g. "gui", "firstperson_righthand"), or null if there is no match
+     * @return the display context, or {@code null} if there is no match
      */
     @Nullable
-    public String getDisplayKey() {
+    public DisplayContext getDisplayContext() {
         switch (this) {
             case ITEM_GUI:
-                return "gui";
+                return DisplayContext.GUI;
             case ITEM_HAND_FIRST_PERSON:
-                return "firstperson_righthand";
+                return DisplayContext.FIRSTPERSON_RIGHTHAND;
             case ITEM_HAND_THIRD_PERSON:
-                return "thirdperson_righthand";
+                return DisplayContext.THIRDPERSON_RIGHTHAND;
             case DROPPED_ITEM_GROUND:
             case DROPPED_BLOCK_GROUND:
-                return "ground";
+                return DisplayContext.GROUND;
             case ITEM_FIXED:
-                return "fixed";
+                return DisplayContext.FIXED;
             case ITEM_HEAD:
-                return "head";
+                return DisplayContext.HEAD;
             default:
                 return null;
         }

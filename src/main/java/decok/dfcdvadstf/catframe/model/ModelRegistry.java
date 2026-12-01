@@ -4,13 +4,17 @@ package decok.dfcdvadstf.catframe.model;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.core.component.DataComponents;
+import decok.dfcdvadstf.catframe.model.render.RenderJsonItemModel;
+import decok.dfcdvadstf.catframe.model.render.extension.tint.TintRegistry;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
+import decok.dfcdvadstf.catframe.model.state.item.tint.ItemStateTintBridge;
 import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
+import net.minecraftforge.client.MinecraftForgeClient;
 
 import java.util.Map;
 import java.util.Set;
@@ -64,6 +68,44 @@ public class ModelRegistry {
         if (item == null) return MISSING_MODEL;
         ItemStateModel model = registeredItemModels.get(item);
         return model != null ? model : MISSING_MODEL;
+    }
+
+    /**
+     * Registers an item's renderable model directly (code-delivered binding).
+     * <p>
+     * Marks the binding persistent by default: a model registered here is not re-derivable from the
+     * {@code items/} data reload, so it must survive the incremental item-atlas rebuild (which drops
+     * every non-persistent binding). This is the entry point a third party uses to bind an item to a
+     * plain {@link ItemStateModel} built from a decision tree — including one that references a
+     * {@code minecraft:special} render node — <em>without</em> subclassing {@link ItemStateModel}.
+     *
+     * @param item  the target item
+     * @param model the renderable item model
+     */
+    public static void registerItemModel(Item item, ItemStateModel model) {
+        registerItemModel(item, model, true);
+    }
+
+    /**
+     * Registers an item's renderable model with explicit persistence control.
+     * <p>
+     * Wires the full render path in one call: stores the model, registers the tint bridge when the
+     * decision tree declares tints, and routes the item to {@link RenderJsonItemModel} via Forge.
+     *
+     * @param item       the target item
+     * @param model      the renderable item model
+     * @param persistent when {@code true}, the binding survives the incremental item-atlas rebuild
+     */
+    public static void registerItemModel(Item item, ItemStateModel model, boolean persistent) {
+        if (item == null || model == null) return;
+        registeredItemModels.put(item, model);
+        if (persistent) {
+            persistentItemModels.add(item);
+        }
+        if (model.hasAnyTint()) {
+            TintRegistry.registerItemTint(item, new ItemStateTintBridge(model));
+        }
+        MinecraftForgeClient.registerItemRenderer(item, RenderJsonItemModel.INSTANCE);
     }
 
     /**

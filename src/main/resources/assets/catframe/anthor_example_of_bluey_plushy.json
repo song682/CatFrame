@@ -8,8 +8,8 @@
             "cases": [
                 {
                     "when": [
-                        "item_hand_first_person",
-                        "item_hand_third_person"
+                        "firstperson_righthand",
+                        "thirdperson_righthand"
                     ],
                     "model": {
                         "type": "minecraft:model",

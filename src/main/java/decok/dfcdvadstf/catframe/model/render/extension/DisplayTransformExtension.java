@@ -4,6 +4,7 @@ import decok.dfcdvadstf.catframe.CatFrameConfig;
 import decok.dfcdvadstf.catframe.model.core.ModelJson;
 import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.render.IModelRenderExtension;
+import decok.dfcdvadstf.catframe.model.render.api.DisplayContext;
 import decok.dfcdvadstf.catframe.model.render.api.RenderContext;
 import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
@@ -68,12 +69,15 @@ public final class DisplayTransformExtension implements IModelRenderExtension {
 
     @Override
     public void beforePart(List<BakedQuad> allQuads, RenderPhase phase, BlockStateModelPart part) {
-        // Determine display key for current phase
-        String displayKey = phase.getDisplayKey();
-        if (displayKey == null) {
+        // Resolve the display context for the current phase — the single source of truth shared with
+        // the display_context selection property (see RenderPhase#getDisplayContext). Block phases
+        // have no display context and therefore take no display transform.
+        DisplayContext displayContext = phase.getDisplayContext();
+        if (displayContext == null) {
             currentMatrix.set(null);
             return;
         }
+        String displayKey = displayContext.getSerializedName();
 
         // Get display transforms from part level (no longer read from BakedQuad.modelDisplay)
         ModelJson.DisplayTransform dt = null;
@@ -105,9 +109,9 @@ public final class DisplayTransformExtension implements IModelRenderExtension {
         }
         // ====== End of diagnostics ======
 
-        // Use default transform based on display key when dt is null
+        // Use default transform based on display context when dt is null
         if (dt == null) {
-            dt = getDefaultTransform(displayKey);
+            dt = getDefaultTransform(displayContext);
             if (shouldLog) LOGGER.info(String.format("[DFXDBG] DisplayExt DEFAULT: key=%s dt=rot=%s t=%s s=%s",
                     displayKey,
                     java.util.Arrays.toString(dt.rotation),
@@ -219,31 +223,31 @@ public final class DisplayTransformExtension implements IModelRenderExtension {
     }
 
     /**
-     * Return default transform for specified display key, aligned with 26.1.2 ItemTransform Deserializer defaults.
+     * Return default transform for the specified display context, aligned with 26.1.2 ItemTransform Deserializer defaults.
      *
-     * <p>Provides reasonable defaults when model JSON lacks data for a given display key.</p>
+     * <p>Provides reasonable defaults when model JSON lacks data for a given display context.</p>
      *
-     * @param displayKey display key name
+     * @param context display context
      * @return default DisplayTransform instance
      */
-    private static ModelJson.DisplayTransform getDefaultTransform(String displayKey) {
+    private static ModelJson.DisplayTransform getDefaultTransform(DisplayContext context) {
         ModelJson.DisplayTransform dt = new ModelJson.DisplayTransform();
         dt.rotation = new float[]{0, 0, 0};
         dt.scale = new float[]{1, 1, 1};
 
-        if (displayKey == null) {
+        if (context == null) {
             dt.translation = new float[]{0, 0, 0};
             return dt;
         }
 
-        switch (displayKey) {
-            case "firstperson_righthand":
+        switch (context) {
+            case FIRSTPERSON_RIGHTHAND:
                 dt.rotation = new float[]{0, -90, 25};
                 dt.translation = new float[]{1.13f, 3.2f, 1.13f};
                 dt.scale = new float[]{0.68f, 0.68f, 0.68f};
                 break;
-            case "thirdperson_righthand":
-            case "thirdperson_lefthand":
+            case THIRDPERSON_RIGHTHAND:
+            case THIRDPERSON_LEFTHAND:
                 // Default thirdperson left hand matches right hand (Y/Z rotations are 0, so mirroring yields same result);
                 // if model JSON explicitly defines thirdperson_lefthand (e.g. handheld.json / stairs.json),
                 // beforePart reads model data first and takes over; this default is not used in that case.
@@ -251,18 +255,18 @@ public final class DisplayTransformExtension implements IModelRenderExtension {
                 dt.translation = new float[]{0, 3, 1};
                 dt.scale = new float[]{0.55f, 0.55f, 0.55f};
                 break;
-            case "gui":
+            case GUI:
                 dt.translation = new float[]{0, 0, 0};
                 break;
-            case "ground":
+            case GROUND:
                 dt.translation = new float[]{0, 2, 0};
                 dt.scale = new float[]{0.5f, 0.5f, 0.5f};
                 break;
-            case "fixed":
+            case FIXED:
                 dt.translation = new float[]{0, 0, 0};
                 dt.scale = new float[]{1, 1, 1};
                 break;
-            case "head":
+            case HEAD:
                 dt.rotation = new float[]{0, 180, 0};
                 dt.translation = new float[]{0, 13, 7};
                 break;

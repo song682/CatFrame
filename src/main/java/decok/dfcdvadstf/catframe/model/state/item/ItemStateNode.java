@@ -1,6 +1,8 @@
 package decok.dfcdvadstf.catframe.model.state.item;
 
 import com.google.gson.*;
+import decok.dfcdvadstf.catframe.core.StringRepresentable;
+import decok.dfcdvadstf.catframe.model.render.api.DisplayContext;
 import decok.dfcdvadstf.catframe.model.state.item.tint.*;
 
 import javax.annotation.Nullable;
@@ -16,7 +18,7 @@ import java.util.*;
  * ItemStack (use state, damage, display context, etc.), ultimately selecting one concrete
  * model to render.
  * <p>
- * Six node types (nestable and composable in any combination):
+ * Node types (nestable and composable in any combination):
  * <ul>
  *   <li>{@link ModelLeaf} — leaf node pointing at a concrete model path</li>
  *   <li>{@link ConditionNode} — boolean branch; follows the on_true/on_false subtree according to the property's true/false</li>
@@ -24,6 +26,7 @@ import java.util.*;
  *   <li>{@link SelectNode} — enumeration select (wiki-spec select), cases carry a when array</li>
  *   <li>{@link CompositeNode} — composite layering; renders multiple subtrees in order</li>
  *   <li>{@link EmptyNode} — empty node; renders no model at all</li>
+ *   <li>{@link SpecialNode} — special/dynamic render node ({@code minecraft:special}); appends layers resolved from the live stack at evaluation time</li>
  * </ul>
  *
  * <p>Aligned with the modern JSON format:
@@ -357,7 +360,12 @@ public abstract class ItemStateNode {
             if (value == null) {
                 return fallback != null ? fallback.evaluate(properties, ctx) : EvalResult.empty();
             }
-            String key = value.toString();
+            // A StringRepresentable value (e.g. display_context's DisplayContext) matches on its
+            // serialized name, so a JSON "when" entry uses the modern lowercase vocabulary
+            // ("firstperson_righthand") rather than an internal enum constant name.
+            String key = (value instanceof StringRepresentable)
+                    ? ((StringRepresentable) value).getSerializedName()
+                    : value.toString();
             for (SelectCase sc : cases) {
                 if (sc.when.contains(key)) {
                     return sc.node.evaluate(properties, ctx);
@@ -407,6 +415,12 @@ public abstract class ItemStateNode {
      * a concrete {@code SpecialNode} subclass; on the deserialization side it is materialized
      * through the node type registry, and built-in {@code minecraft:} types keep their
      * original behavior.
+     * <p>
+     * Alternatively, the built-in {@code minecraft:special} type dispatches through the
+     * {@link SpecialModelRendererRegistry}: a renderer registered under an id (e.g.
+     * {@code "dmod:bundle"}) is referenced from JSON as
+     * {@code {"type": "minecraft:special", "special": "dmod:bundle"}}, matching the modern
+     * special-renderer declaration without defining a custom node type.
      * <p>
      * For context-free evaluation (e.g. texture collection, tint resolution),
      * {@link #evaluate(Map)} returns empty—dynamic layers are produced only in render
@@ -459,6 +473,7 @@ public abstract class ItemStateNode {
         registerNodeType("minecraft:composite", (obj, ctx) -> deserializeComposite(obj, ctx));
         registerNodeType("minecraft:select", (obj, ctx) -> deserializeSelect(obj, ctx));
         registerNodeType("minecraft:empty", (obj, ctx) -> new EmptyNode());
+        registerNodeType("minecraft:special", (obj, ctx) -> deserializeSpecial(obj));
     }
 
     // ==================== Tint type registry ====================
@@ -597,6 +612,29 @@ public abstract class ItemStateNode {
         return new SelectNode(property, cases, fallback);
     }
 
+    /**
+     * Deserialize a {@code minecraft:special} node: resolve the {@code special} renderer id through
+     * the {@link SpecialModelRendererRegistry} and materialize its {@link SpecialNode}. This keeps a
+     * special/dynamic render a first-class decision-tree <em>node</em> (referenced from JSON by id),
+     * so a third party registers a renderer instead of subclassing {@link ItemStateModel}.
+     * <p>JSON: {@code {"type": "minecraft:special", "special": "dmod:bundle", ...}}
+     */
+    private static SpecialNode deserializeSpecial(JsonObject obj) {
+        String id = obj.has("special") ? obj.get("special").getAsString() : null;
+        if (id == null) {
+            throw new JsonParseException("minecraft:special requires a 'special' renderer id");
+        }
+        SpecialModelRendererRegistry.Factory factory = SpecialModelRendererRegistry.get(id);
+        if (factory == null) {
+            throw new JsonParseException("Unknown special model renderer: " + id);
+        }
+        SpecialNode node = factory.create(obj);
+        if (node == null) {
+            throw new JsonParseException("Special model renderer '" + id + "' produced no node");
+        }
+        return node;
+    }
+
     // ==================== Gson deserialization ====================
 
     /**
@@ -605,6 +643,7 @@ public abstract class ItemStateNode {
     public static Gson createGson() {
         return new GsonBuilder()
                 .registerTypeAdapter(ItemStateNode.class, new ItemStateNodeDeserializer())
+                .registerTypeAdapter(DisplayContext.class, DisplayContext.GSON_ADAPTER)
                 .create();
     }
 
@@ -671,10 +710,6 @@ public abstract class ItemStateNode {
             NodeTypeDeserializer factory = NODE_TYPE_REGISTRY.get(type);
             if (factory != null) {
                 return factory.deserialize(obj, context);
-            }
-            if ("minecraft:special".equals(type)) {
-                throw new JsonParseException(
-                        "minecraft:special is not yet supported (requires special renderer infrastructure)");
             }
             throw new JsonParseException("Unknown ItemStateNode type: " + type);
         }

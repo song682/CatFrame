@@ -296,8 +296,13 @@ public class ItemPropertyRegistry {
 
         // ==================== Enum properties (10) ====================
 
+        // display_context yields the modern DisplayContext vocabulary (its StringRepresentable
+        // serialized name, e.g. "firstperson_righthand") — the very same value the render-side
+        // display-transform lookup consumes, so selection and rendering can no longer drift apart.
+        // Block phases have no display context and yield null, letting a minecraft:select fall
+        // through to its fallback instead of matching an internal RenderPhase enum name.
         register(Keys.DISPLAY_CONTEXT, (stack, phase) ->
-                phase != null ? phase.name() : "UNKNOWN");
+                phase != null ? phase.getDisplayContext() : null);
 
         // custom_model_data string form: reads NBT strings[index]
         register(Keys.CUSTOM_MODEL_DATA_STRING, (stack, phase) -> {

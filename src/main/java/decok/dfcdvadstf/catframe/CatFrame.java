@@ -32,6 +32,9 @@ import java.io.File;
         }
 )
 public class CatFrame {
+
+    @Mod.Instance(Tags.MODID)
+    public static CatFrame instance;
     public static Logger logger = LogManager.getLogger(Tags.NAME);
     public static CatFrameConfig config;
 
@@ -55,6 +58,7 @@ public class CatFrame {
 
     @EventHandler
     public void init(FMLInitializationEvent event) {
+        instance = this;
         proxyCommon.init(event);
 
         logger.info("Initialization logic complete");

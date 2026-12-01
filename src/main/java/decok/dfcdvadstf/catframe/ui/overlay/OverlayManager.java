@@ -260,7 +260,7 @@ public class OverlayManager {
             for (Overlay overlay : list) {
                 if (overlay.isVisible() && overlay.isBlocking()
                         && overlay.isMouseOver(mouseX, mouseY)) {
-                    overlay.mouseClicked(mouseX, mouseY, mouseButton);
+                    overlay.onMouseClicked(mouseX, mouseY, mouseButton);
                     return true;
                 }
             }
@@ -276,7 +276,7 @@ public class OverlayManager {
         for (List<Overlay> list : overlays.values()) {
             for (Overlay overlay : list) {
                 if (overlay.isVisible() && overlay.isBlocking()) {
-                    overlay.keyTyped(typedChar, keyCode);
+                    overlay.onKeyTyped(typedChar, keyCode);
                     return true;
                 }
             }

@@ -74,7 +74,7 @@ public abstract class AbstractStringWidget extends AbstractWidget {
     }
 
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
         Consumer<Style> handler = componentClickHandler;
         if (handler == null || mouseButton != 0 || !isMouseOver(mouseX, mouseY)) {
             return;

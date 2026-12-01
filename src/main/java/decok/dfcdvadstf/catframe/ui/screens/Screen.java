@@ -257,13 +257,13 @@ public abstract class Screen extends GuiScreen implements GuiEventListener, Cont
      * first, then
      * dispatches to CatFrame children.
      * <p>
-     * Declared {@code protected} like vanilla: the component-side receiver is
-     * {@link GuiEventListener#mouseClicked(int, int, int)}, so the vanilla hook no
-     * longer has to be widened to {@code public} to satisfy the interface.
+     * The component-side receiver is
+     * {@link GuiEventListener#onMouseClicked(int, int, int)}, so this vanilla hook
+     * keeps its {@code protected} visibility.
      * </p>
      */
     @Override
-    public void mouseClicked(final int mouseX, final int mouseY, final int mouseButton) {
+    protected void mouseClicked(final int mouseX, final int mouseY, final int mouseButton) {
         InputModeTracker.onMouseInput();
         super.mouseClicked(mouseX, mouseY, mouseButton);
         dispatchMouseClicked(mouseX, mouseY, mouseButton);
@@ -334,9 +334,8 @@ public abstract class Screen extends GuiScreen implements GuiEventListener, Cont
     // ──── Keyboard (vanilla path: Esc only) ────
 
     /**
-     * Overrides the vanilla {@code protected} hook (it no longer needs to be
-     * {@code public}: the component-side receiver is
-     * {@link GuiEventListener#keyTyped(char, int)}). Handles Esc-to-close and
+     * Overrides the vanilla {@code protected} hook. The component-side receiver
+     * is {@link GuiEventListener#onKeyTyped(char, int)}. Handles Esc-to-close and
      * then forwards to the focused child via {@link #dispatchKeyTyped(char, int)}.
      * <p>
      * Driven by {@code super.handleKeyboardInput()} (vanilla fires it only on key
@@ -349,7 +348,7 @@ public abstract class Screen extends GuiScreen implements GuiEventListener, Cont
      * </p>
      */
     @Override
-    public void keyTyped(final char typedChar, final int keyCode) {
+    protected void keyTyped(final char typedChar, final int keyCode) {
         if (keyCode == Keyboard.KEY_ESCAPE && shouldCloseOnEsc() && this.mc.currentScreen == this) {
             onClose();
         }

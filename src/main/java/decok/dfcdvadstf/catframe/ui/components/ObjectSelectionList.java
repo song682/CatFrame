@@ -26,7 +26,7 @@ public abstract class ObjectSelectionList<E extends ObjectSelectionList.Entry<E>
     public abstract static class Entry<E extends Entry<E>> extends AbstractSelectionList.Entry<E> {
 
         @Override
-        public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
             // Entries in ObjectSelectionList are always clickable
         }
     }

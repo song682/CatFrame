@@ -58,7 +58,7 @@ public interface GuiEventListener extends TabOrderedElement {
      * @param mouseY      mouse Y coordinate
      * @param mouseButton mouse button index
      */
-    default void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    default void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
     }
 
     /**
@@ -68,7 +68,7 @@ public interface GuiEventListener extends TabOrderedElement {
      * @param typedChar typed character
      * @param keyCode   key code
      */
-    default void keyTyped(char typedChar, int keyCode) {
+    default void onKeyTyped(char typedChar, int keyCode) {
     }
 
     /**

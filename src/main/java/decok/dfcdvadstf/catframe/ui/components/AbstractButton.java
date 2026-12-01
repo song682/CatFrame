@@ -145,7 +145,7 @@ public abstract class AbstractButton extends AbstractWidget.WithInactiveMessage 
     }
 
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (!active || !visible || mouseButton != 0) return;
         if (isMouseOver(mouseX, mouseY)) {
             lastClickTime = System.currentTimeMillis();

@@ -106,7 +106,7 @@ public class MultilineEditBox extends AbstractTextAreaWidget {
     // ──── Event handling ────
 
     @Override
-    public void keyTyped(char typedChar, int keyCode) {
+    public void onKeyTyped(char typedChar, int keyCode) {
         if (!focused)
             return;
         // Deliberately not calling super: cursor movement and scrolling are both
@@ -116,8 +116,8 @@ public class MultilineEditBox extends AbstractTextAreaWidget {
     }
 
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        super.mouseClicked(mouseX, mouseY, mouseButton);
+    public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
+        super.onMouseClicked(mouseX, mouseY, mouseButton);
         if (mouseButton == 0) {
             this.textField.setSelecting(GuiScreen.isShiftKeyDown());
             this.seekCursorScreen(mouseX, mouseY);

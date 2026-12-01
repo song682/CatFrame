@@ -84,7 +84,7 @@ public abstract class ContainerObjectSelectionList<E extends ContainerObjectSele
         // ──── Event handling — delegate to ContainerEventHandler dispatch ────
 
         @Override
-        public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+        public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
             dispatchMouseClicked(mouseX, mouseY, mouseButton);
         }
 
@@ -99,7 +99,7 @@ public abstract class ContainerObjectSelectionList<E extends ContainerObjectSele
         }
 
         @Override
-        public void keyTyped(char typedChar, int keyCode) {
+        public void onKeyTyped(char typedChar, int keyCode) {
             dispatchKeyTyped(typedChar, keyCode);
         }
     }

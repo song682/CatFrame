@@ -238,7 +238,7 @@ public abstract class AbstractContainerScreen<T extends AbstractContainerMenu>
     // ──── Mouse events (vanilla → CatFrame dispatch) ────
 
     @Override
-    public void mouseClicked(final int mouseX, final int mouseY, final int mouseButton) {
+    protected void mouseClicked(final int mouseX, final int mouseY, final int mouseButton) {
         InputModeTracker.onMouseInput();
         super.mouseClicked(mouseX, mouseY, mouseButton);
         dispatchMouseClicked(mouseX, mouseY, mouseButton);
@@ -287,7 +287,7 @@ public abstract class AbstractContainerScreen<T extends AbstractContainerMenu>
     }
 
     @Override
-    public void keyTyped(final char typedChar, final int keyCode) {
+    protected void keyTyped(final char typedChar, final int keyCode) {
         // Esc to close
         if (keyCode == Keyboard.KEY_ESCAPE && shouldCloseOnEsc()) {
             this.mc.thePlayer.closeScreen();

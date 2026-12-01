@@ -118,7 +118,7 @@ public class WaitingPanel extends AbstractWidget {
      * Always blocks mouse clicks.
      */
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
         // Block all input
     }
 
@@ -126,7 +126,7 @@ public class WaitingPanel extends AbstractWidget {
      * Always blocks key input.
      */
     @Override
-    public void keyTyped(char typedChar, int keyCode) {
+    public void onKeyTyped(char typedChar, int keyCode) {
         // Block all input
     }
 

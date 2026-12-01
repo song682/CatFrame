@@ -124,8 +124,8 @@ public abstract class AbstractEditBox extends AbstractTextAreaWidget {
     // ──── Event handling ────
 
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
-        super.mouseClicked(mouseX, mouseY, mouseButton);
+    public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
+        super.onMouseClicked(mouseX, mouseY, mouseButton);
         if (mouseButton == 0) {
             focused = isMouseOver(mouseX, mouseY);
             if (focused)
@@ -134,7 +134,7 @@ public abstract class AbstractEditBox extends AbstractTextAreaWidget {
     }
 
     @Override
-    public void keyTyped(char typedChar, int keyCode) {
+    public void onKeyTyped(char typedChar, int keyCode) {
         if (!focused)
             return;
 

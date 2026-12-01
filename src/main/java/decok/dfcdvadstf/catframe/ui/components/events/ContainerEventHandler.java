@@ -47,7 +47,7 @@ public interface ContainerEventHandler extends GuiEventListener {
             return;
         }
         GuiEventListener widget = child.get();
-        widget.mouseClicked(mouseX, mouseY, mouseButton);
+        widget.onMouseClicked(mouseX, mouseY, mouseButton);
         setFocused(widget);
         if (mouseButton == 0) {
             setDragging(true);
@@ -93,7 +93,7 @@ public interface ContainerEventHandler extends GuiEventListener {
     default void dispatchKeyTyped(char typedChar, int keyCode) {
         GuiEventListener focused = getFocused();
         if (focused != null) {
-            focused.keyTyped(typedChar, keyCode);
+            focused.onKeyTyped(typedChar, keyCode);
         }
     }
 

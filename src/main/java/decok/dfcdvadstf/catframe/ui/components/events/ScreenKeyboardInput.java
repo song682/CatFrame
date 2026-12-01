@@ -17,7 +17,7 @@ import javax.annotation.Nullable;
  * {@code keyTyped}: the vanilla {@code this.keyTyped(char, int)} inside
  * {@code handleKeyboardInput()} (for the built-in {@code Screen} base that is
  * {@code Screen.keyTyped} → {@code dispatchKeyTyped}) already is the sole input channel
- * for leaf components that implement only {@code keyTyped}, and dispatching it here
+ * for leaf components that implement only {@code onKeyTyped}, and dispatching it here
  * again would deliver every keystroke twice (see UI-Completity.md C2 round 3).
  * </p>
  */
@@ -59,7 +59,7 @@ public final class ScreenKeyboardInput {
         // Note: the legacy keyTyped bridge has been removed. The vanilla
         // GuiScreen.handleKeyboardInput() loop calls this.keyTyped() →
         // Screen.keyTyped() → dispatchKeyTyped(), which already delivers
-        // the event to all children exactly once. Calling root.keyTyped()
+        // the event to all children exactly once. Calling root.onKeyTyped()
         // here as well caused every keystroke to reach widgets twice.
         final boolean consumed = root.keyPressed(keyCode);
         if (!consumed && isTextCharacter(character)) {

@@ -115,7 +115,7 @@ public abstract class AbstractSilderButton extends AbstractWidget.WithInactiveMe
      * </p>
      */
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (!this.active || mouseButton != 0) {
             return;
         }

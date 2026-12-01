@@ -169,7 +169,7 @@ public class CyclingArea<T> extends AbstractWidget {
      * Cycles forward (+1) on left-click.
      */
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
         if (!active || !isMouseOver(mouseX, mouseY)) return;
         if (mouseButton == 0) {
             cycle(1);

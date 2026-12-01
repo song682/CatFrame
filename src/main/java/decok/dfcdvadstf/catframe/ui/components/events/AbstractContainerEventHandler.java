@@ -83,7 +83,7 @@ public abstract class AbstractContainerEventHandler extends AbstractWidget imple
     // ──── Event handling (delegates to ContainerEventHandler dispatch) ────
 
     @Override
-    public void mouseClicked(int mouseX, int mouseY, int mouseButton) {
+    public void onMouseClicked(int mouseX, int mouseY, int mouseButton) {
         dispatchMouseClicked(mouseX, mouseY, mouseButton);
     }
 
@@ -104,7 +104,7 @@ public abstract class AbstractContainerEventHandler extends AbstractWidget imple
     }
 
     @Override
-    public void keyTyped(char typedChar, int keyCode) {
+    public void onKeyTyped(char typedChar, int keyCode) {
         dispatchKeyTyped(typedChar, keyCode);
     }
 

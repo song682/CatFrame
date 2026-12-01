@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * tag graph still builds instead of dead-locking.
  * </p>
  */
-public final class DependencySorter<K, V extends DependencySorter.Entry<K>> {
+public class DependencySorter<K, V extends DependencySorter.Entry<K>> {
 
     private final Map<K, V> contents = new HashMap<>();
 

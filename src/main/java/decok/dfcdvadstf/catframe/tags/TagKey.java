@@ -15,7 +15,7 @@ import net.minecraft.util.ResourceLocation;
  *
  * @param <T> element type (item or block)
  */
-public final class TagKey<T> {
+public class TagKey<T> {
 
     private static final Interner<TagKey<?>> VALUES = Interners.newWeakInterner();
 

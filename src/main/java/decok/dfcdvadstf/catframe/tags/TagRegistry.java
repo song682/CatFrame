@@ -15,7 +15,7 @@ import net.minecraft.item.Item;
  *
  * @param <T> element type (item or block)
  */
-public final class TagRegistry<T> {
+public class TagRegistry<T> {
 
     /** Item registry: {@code data/<ns>/tags/item}. */
     public static final TagRegistry<Item> ITEMS = new TagRegistry<>("item", "item");

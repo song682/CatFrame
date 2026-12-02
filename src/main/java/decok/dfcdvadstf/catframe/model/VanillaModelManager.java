@@ -203,6 +203,18 @@ public class VanillaModelManager {
                 }
             }
 
+            // Step 2b: provider-implementation coverage sweep — blocks whose blockstate was
+            // loaded through the IBlockStateProvider "implementation as declaration" pipeline
+            // (ModelManagerDataLoader.loadStateProviderBlock → stateBlockData) but never claimed
+            // by steps 0–3. These blocks used to be rendered by RenderDispatcher's retired
+            // legacy paths reading stateBlockData directly; they now resolve through the same
+            // resident lane (repaired view + builtin/missing terminal fallback).
+            for (Map.Entry<Block, BlockstateJson> entry : ModelManagerDataLoader.stateBlockData.entrySet()) {
+                Block block = entry.getKey();
+                if (ModelRegistry.registeredBlockModels.containsKey(block)) continue;
+                registerResidentBlockModel(block, entry.getValue());
+            }
+
             // Step 4: register item models
 
             // 4a: items/ ItemState decision tree (highest priority — includes ItemBlock)
@@ -369,8 +381,8 @@ public class VanillaModelManager {
             }
             // Rotation angles are definition-independent and are already checked when the file
             // is parsed (ModelManagerDataLoader.readBlockstate), so every blockstate — including
-            // redirect targets, which never pass through BlockstateKeyValidator.validate() — has
-            // been repaired before this point. Repeating it here is an idempotent no-op kept as a
+            // redirect targets, which are repaired lazily by their own roots — has been repaired
+            // before this point. Repeating it here is an idempotent no-op kept as a
             // belt-and-braces guard for blockstates handed in without going through that reader.
             BlockstateKeyValidator.validateRotations(bs, blockId);
             IMetadataBlockstateRedirect redirect = ModelManagerDataLoader.blockstateRedirects.get(block);

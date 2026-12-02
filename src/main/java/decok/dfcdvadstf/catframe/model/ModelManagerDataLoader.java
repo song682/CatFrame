@@ -463,7 +463,6 @@ public class ModelManagerDataLoader {
      */
     private static void loadStateProviderBlock(Block block) {
         if (!attemptedStateBlocks.add(block)) return;
-        IBlockStateProvider provider = (IBlockStateProvider) block;
         String[] path = resolveBlockstatePath(block);
         if (path == null) {
             CatFrame.logger.warn("Cannot resolve blockstate path for state-block {}: " +
@@ -476,11 +475,10 @@ public class ModelManagerDataLoader {
         BlockstateJson bs = loadSingleBlockstate(namespace, name);
         if (bs != null) {
             stateBlockData.put(block, bs);
-            // Providers exposing a typed state definition get their variant keys
-            // validated right at load time; invalid keys → builtin/missing.
-            // Providers exposing typed state definition get variant keys validated at load; invalid keys → builtin/missing.
-            BlockstateKeyValidator.validate(bs, provider.getStateDefinition(),
-                    "blockstate " + namespace + ":" + name);
+            // Semantic repair no longer writes back to the shared DTO: the resident roots
+            // consume the pure-function BlockstateRepair view (invalid keys → builtin/missing),
+            // and rotation validation already ran in readBlockstate. Registering the resident
+            // model for these blocks is handled by VanillaModelManager's coverage sweep (2b).
             CatFrame.logger.info("Loaded blockstate for state-block: {}:{}", namespace, name);
         } else {
             CatFrame.logger.warn("Failed to load blockstate for state-block: {}:{}", namespace, name);

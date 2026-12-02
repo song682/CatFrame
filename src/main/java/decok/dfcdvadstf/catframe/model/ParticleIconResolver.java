@@ -5,10 +5,11 @@ import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.CatFrameConfig;
 import decok.dfcdvadstf.catframe.model.render.RenderJsonBlockModel;
+import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
 import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
 import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
-import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
+import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
 import decok.dfcdvadstf.catframe.resources.atlas.AtlasManager;
 import net.minecraft.block.Block;
 import net.minecraft.util.IIcon;
@@ -104,12 +105,20 @@ public final class ParticleIconResolver {
             return orMissingno(model.particleIcon(metadata), block, metadata);
         }
 
-        // Matches RenderDispatcher path 3: no registered instance but stateBlockData has block —
-        // Temporary StateProviderBlockModel parse (provider contract allows null world; result cached at most once).
+        // Covers the "implementation as declaration" lane (no registered instance but
+        // stateBlockData has block): build a throwaway resident model over the parsed file —
+        // same repaired-view + builtin/missing semantics as the registered lane
+        // (provider contract allows null world; result cached at most once).
         if (block instanceof IBlockStateProvider && ModelManagerDataLoader.stateBlockData.containsKey(block)) {
             BlockstateJson bs = ModelManagerDataLoader.stateBlockData.get(block);
             if (bs != null) {
-                IIcon slot = new StateProviderBlockModel((IBlockStateProvider) block, bs, null).particleIcon(metadata);
+                BlockStateDefinition<?> def = ((IBlockStateProvider) block).getStateDefinition();
+                if (def == null) def = ModelRegistry.getStateDefinition(block);
+                ResidentStateModel resident = ResidentStateModel.builder(block)
+                        .blockstate(bs)
+                        .stateDefinition(def)
+                        .build();
+                IIcon slot = resident.particleIcon(metadata);
                 return orMissingno(slot, block, metadata);
             }
         }

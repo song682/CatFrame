@@ -29,7 +29,9 @@ import java.util.Map;
  * Rendering dispatch extracted from {@link VanillaModelManager}.
  * <p>
  * Responsible for rendering blocks and items using the appropriate model
- * (blockstate dispatch, registered BlockStateModel, baked quads, etc.)
+ * (registered BlockStateModel resolution, baked quads, etc.). Block geometry selection
+ * itself lives in the registered {@link BlockStateModel} (the resident pipeline backed
+ * by the {@code UnbakedRoot} roots); this class only submits what that pipeline resolves.
  */
 @SideOnly(Side.CLIENT)
 public class RenderDispatcher {
@@ -46,36 +48,20 @@ public class RenderDispatcher {
     /**
      * Resolve block's world-rendering model (shared by {@link #renderBlock} and {@link #renderBlockDestroy}).
      * <p>
-     * Preserves exact three-path semantics and order from pre-refactor renderBlock:
-     * <ol>
-     *   <li>BlockStateDefinition path: hit is final — parse failure returns null directly,
-     *       no further path attempts (matches pre-refactor {@code return renderStateWithCatBlockState(...)}
-     *       direct return semantics);</li>
-     *   <li>registeredBlockModels path: collectParts non-empty → part + rotation;</li>
-     *   <li>IBlockStateProvider dynamic path: variant / multipart resolution.</li>
-     * </ol>
-     * Resolves the block's world-rendering model, shared by renderBlock and
-     * renderBlockDestroy; keeps the exact three-path semantics of the old renderBlock.
+     * Single lane since the legacy {@code stateBlockData} dispatch paths were retired: the
+     * registered {@link BlockStateModel} (the resident pipeline backed by the {@code UnbakedRoot}
+     * roots) is the only geometry source. It owns variant/multipart selection, the repaired
+     * {@code BlockstateView} semantics and the {@code builtin/missing} terminal fallback, so a
+     * state whose key is missing from the blockstate file now renders MissingNo instead of the
+     * former invisible-block behaviour. Blocks whose blockstate only exists in
+     * {@code ModelManagerDataLoader.stateBlockData} receive a resident registration from
+     * {@code VanillaModelManager.Baking#registerAllModels} (coverage sweep step 2b), so this
+     * lookup covers every block the retired paths used to serve.
      *
-     * @return resolution result (part + Y-axis rotation), null if no model
+     * @return resolution result (part + Y-axis rotation), null if the registered model yields nothing
      */
     private static ResolvedModel resolveBlockModel(IBlockAccess world, int x, int y, int z,
                                                    Block block, int metadata) {
-        // --- Path 1: check BlockStateDefinition first (v0.3.0) ---
-        BlockStateDefinition<?> stateDef = ModelRegistry.blockStateDefinitions.get(block);
-        if (stateDef != null && block instanceof IBlockStateProvider) {
-            IBlockStateProvider sp = (IBlockStateProvider) block;
-            BlockState catState = sp.getBlockState(world, x, y, z, metadata);
-            if (catState != null) {
-                // Use CatBlockState.toVariantKey() for matching
-                BlockstateJson bs = ModelManagerDataLoader.stateBlockData.get(block);
-                if (bs != null) {
-                    return renderStateWithCatBlockState(world, x, y, z, block, catState, bs);
-                }
-            }
-        }
-
-        // --- Path 2: check registered BlockStateModel ---
         BlockStateModel stateModel = ModelRegistry.registeredBlockModels.get(block);
         if (stateModel != null) {
             BlockStateModel.CollectedPart collected = stateModel.collectPartsWithProps(world, x, y, z, metadata);
@@ -86,11 +72,6 @@ public class RenderDispatcher {
                 // tables were never populated by any caller.
                 return new ResolvedModel(part, 0, collected.blockstateProps);
             }
-        }
-
-        // --- Path 3: dynamic state-provider ---
-        if (block instanceof IBlockStateProvider && ModelManagerDataLoader.stateBlockData.containsKey(block)) {
-            return renderStateProviderBlock(world, x, y, z, block, metadata);
         }
 
         return null;
@@ -137,115 +118,6 @@ public class RenderDispatcher {
         } finally {
             BlockDestroyExtension.clearCurrentIcon();
         }
-    }
-
-    /**
-     * Resolve a block part using CatBlockState's variant key for blockstate matching (v0.3.0).
-     * <p>
-     * Refactored from renderStateWithCatBlockState: only resolves model part, no rendering
-     * (rendering submitted by caller per phase). Only resolves the model part; rendering is
-     * left to the caller (renderBlock / renderBlockDestroy).
-     *
-     * @return resolution result (part + state properties); null if no renderable model
-     */
-    private static ResolvedModel renderStateWithCatBlockState(IBlockAccess world, int x, int y, int z,
-                                                              Block block, BlockState catState,
-                                                              BlockstateJson bs) {
-        if (bs == null) return null;
-
-        // One-shot variant key validation (identity-deduped inside): invalid
-        // property=value keys fall back to builtin/missing (MissingNo).
-        // One-shot variant key validation (identity-deduped inside): invalid property=value keys fall back to builtin/missing (MissingNo).
-        BlockstateKeyValidator.validate(bs, catState.getDefinition(),
-                "blockstate of " + Block.blockRegistry.getNameForObject(block));
-
-        if (bs.variants != null) {
-            String variantKey = catState.toVariantKey();
-            BlockstateJson.VariantEntry entry = bs.variants.get(variantKey);
-            if (entry == null) entry = bs.variants.get("normal");
-            if (entry == null) return null;
-
-            int seed = MultipartSelector.positionSeed(x, y, z);
-            BlockstateJson.Variant variant = entry.getVariant(seed);
-            if (variant == null || variant.model == null) return null;
-
-            // [C1+W3] Rotation already baked in bakeModel, pass 0 at runtime
-            // Go through BakedModelCache (thread-safe + lazy bake)
-            String cacheKey = BakedModelCache.buildKey(variant.model, variant.x, variant.y, variant.z, variant.uvlock);
-            BlockStateModelPart part = BakedModelCache.INSTANCE.get(cacheKey);
-            if (part == null || part.isEmpty()) return null;
-
-            // Extract typed properties (consistent with toVariantKey serialization semantics) carried with submission
-            Map<String, String> propMap = VariantSelector.propsFromState(catState);
-            return new ResolvedModel(part, 0,
-                    propMap.isEmpty() ? null : Collections.unmodifiableMap(propMap));
-
-        } else if (bs.multipart != null) {
-            // Convert CatBlockState to property map for multipart condition matching
-            Map<String, String> propMap = VariantSelector.propsFromState(catState);
-
-            // Shared flat merge (condition matching + bake-cache lookup) — see MultipartSelector
-            BlockStateModelPart merged = MultipartSelector.mergeFlat(bs.multipart, propMap,
-                    MultipartSelector.positionSeed(x, y, z));
-            if (merged.isEmpty()) return null;
-            return new ResolvedModel(merged, 0,
-                    propMap.isEmpty() ? null : Collections.unmodifiableMap(propMap));
-        }
-
-        return null;
-    }
-
-    /**
-     * Resolve a block part using IBlockStateProvider's dynamic variant resolution.
-     * Matches current block properties to blockstate variants or multipart conditions.
-     * <p>
-     * Refactored from renderStateProviderBlock: only resolves model part, no rendering
-     * (rendering submitted by caller per phase). Only resolves the model part; rendering is
-     * left to the caller (renderBlock / renderBlockDestroy).
-     *
-     * @return resolution result (part + state properties); null if no renderable model
-     */
-    private static ResolvedModel renderStateProviderBlock(IBlockAccess world, int x, int y, int z, Block block, int metadata) {
-        IBlockStateProvider provider = (IBlockStateProvider) block;
-        BlockstateJson bs = ModelManagerDataLoader.stateBlockData.get(block);
-        if (bs == null) return null;
-
-        Map<String, String> properties = provider.getStateProperties(world, x, y, z, metadata);
-        if (properties == null) properties = Collections.emptyMap();
-        // After match, wrap read-only view carried with submission (prevent extension tampering); keep null when props empty
-        Map<String, String> exposed = properties.isEmpty()
-                ? null : Collections.unmodifiableMap(properties);
-
-        if (bs.variants != null) {
-            // Build variant key from properties: "key1=val1,key2=val2" (sorted)
-            String variantKey = buildVariantKey(properties);
-            BlockstateJson.VariantEntry entry = bs.variants.get(variantKey);
-
-            // Fallback: try "normal" if exact match fails
-            if (entry == null) entry = bs.variants.get("normal");
-            if (entry == null) return null;
-
-            // Use position-based seed for weighted random
-            int seed = MultipartSelector.positionSeed(x, y, z);
-            BlockstateJson.Variant variant = entry.getVariant(seed);
-            if (variant == null || variant.model == null) return null;
-
-            // [C1+W3] Go through BakedModelCache (thread-safe + lazy bake)
-            String cacheKey = BakedModelCache.buildKey(variant.model, variant.x, variant.y, variant.z, variant.uvlock);
-            BlockStateModelPart part = BakedModelCache.INSTANCE.get(cacheKey);
-            if (part == null || part.isEmpty()) return null;
-
-            return new ResolvedModel(part, 0, exposed);
-
-        } else if (bs.multipart != null) {
-            // Multipart: combine all matching parts (shared flat merge)
-            BlockStateModelPart merged = MultipartSelector.mergeFlat(bs.multipart, properties,
-                    MultipartSelector.positionSeed(x, y, z));
-            if (merged.isEmpty()) return null;
-            return new ResolvedModel(merged, 0, exposed);
-        }
-
-        return null;
     }
 
     /**

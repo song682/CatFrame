@@ -22,9 +22,12 @@ import java.util.*;
  * </ul>
  *
  * <p>If either the property or the value is invalid, the whole blockstate key and its
- * model mapping definition become invalid: the entry is replaced by the
- * {@code builtin/missing} model (purple-black MissingNo, see
- * {@link decok.dfcdvadstf.catframe.model.core.BuiltinMissingModel}).
+ * model mapping become invalid: the entry is replaced by the {@code builtin/missing}
+ * model (purple-black MissingNo, see
+ * {@link decok.dfcdvadstf.catframe.model.core.BuiltinMissingModel}). The rule is applied
+ * by {@link BlockstateRepair} as a pure-function repair over a caller-owned copy, so no
+ * shared parsed file is ever mutated; the former in-place {@code validate(bs, def, owner)}
+ * entry point was retired together with the legacy {@code RenderDispatcher} paths.
  *
  * <p>Legacy keys of this project ({@code "normal"}, {@code "meta=N"}, pure number keys and
  * keys without {@code '='}) are not property-based and are skipped.
@@ -33,7 +36,7 @@ import java.util.*;
  * (see {@link #validateRotations}), mirroring vanilla's behaviour of refusing invalid
  * rotations instead of baking silently wrong geometry.
  *
- * <p>Client main thread only (model registration / render dispatch); no synchronization.
+ * <p>Client main thread only (model registration); no synchronization.
  */
 @SideOnly(Side.CLIENT)
 public final class BlockstateKeyValidator {
@@ -42,41 +45,12 @@ public final class BlockstateKeyValidator {
     }
 
     /**
-     * BlockstateJson instances already validated — identity-based, so each JSON is only
-     * validated (and mutated) once no matter how many call sites reach it.
-     */
-    private static final Set<BlockstateJson> VALIDATED =
-            Collections.newSetFromMap(new IdentityHashMap<>());
-
-    /**
      * BlockstateJson instances already rotation-checked — independent identity set, since
-     * rotation validation is definition-independent and has different call sites than
-     * {@link #validate}.
+     * rotation validation is definition-independent and is applied at parse/registration
+     * time rather than through the key-repair entry.
      */
     private static final Set<BlockstateJson> ROTATION_VALIDATED =
             Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
-
-    /**
-     * Validate all variant keys of a blockstate against the block's typed state definition.
-     * Invalid keys keep their slot but their model mapping is replaced by
-     * {@code builtin/missing}, so they render as the MissingNo model.
-     *
-     * @param bs    the loaded blockstate JSON (no-op if null or has no variants)
-     * @param def   the typed state definition to validate against (no-op if null)
-     * @param owner human-readable owner for log context (e.g. block registry name)
-     */
-    public static void validate(@Nullable BlockstateJson bs,
-                                @Nullable BlockStateDefinition<?> def,
-                                String owner) {
-        if (bs == null || def == null || bs.variants == null || bs.variants.isEmpty()) return;
-        if (!VALIDATED.add(bs)) return;
-
-        // Rotation angles are definition-independent; piggyback on the same hub call
-        // sites so every validated blockstate also gets its rotations checked.
-        validateRotations(bs, owner);
-
-        repairVariantKeys(bs.variants, def, owner);
-    }
 
     // ==================== Repair on a caller-owned copy ====================
 
@@ -84,9 +58,9 @@ public final class BlockstateKeyValidator {
      * Semantic repair of a variants table owned by the caller: every non-legacy key is checked
      * against the typed definition and invalid keys are replaced by {@code builtin/missing}.
      * <p>
-     * Used by {@link BlockstateRepair}, which passes a private copy of the parsed file so one
-     * owner's repair cannot leak into another owner of the same file. {@link #validate} applies
-     * exactly the same rule to a live file, so the two lanes cannot drift apart.
+     * Called by {@link BlockstateRepair}, which passes a private copy of the parsed file so one
+     * owner's repair cannot leak into another owner of the same file — this is the single
+     * application site of the key rule.
      *
      * @param variants the variants table to repair (mutated in place)
      * @param def      the typed state definition to validate against

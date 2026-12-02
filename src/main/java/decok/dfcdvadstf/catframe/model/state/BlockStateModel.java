@@ -2,7 +2,6 @@ package decok.dfcdvadstf.catframe.model.state;
 
 import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
-import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 
@@ -16,8 +15,7 @@ import java.util.function.Consumer;
  *
  * <p>Implementations:
  * <ul>
- *   <li>{@link ResidentStateModel} — unified implementation backed by the resident state table (combines variants / multipart / dynamic properties)</li>
- *   <li>{@link StateProviderBlockModel} — delegates to IBlockStateProvider (string property mapping)</li>
+ *   <li>{@link ResidentStateModel} — unified implementation backed by the resident state table (combines variants / multipart / dynamic properties); without a typed definition it consumes the provider's per-position property table</li>
  * </ul>
  * <p>The models produced by a blockstate root are package-private on purpose: a root is the only
  * place geometry is chosen, so no consumer needs a concrete model type.

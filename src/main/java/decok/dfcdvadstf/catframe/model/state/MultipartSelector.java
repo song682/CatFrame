@@ -5,7 +5,6 @@ import decok.dfcdvadstf.catframe.model.core.baking.AtlasGuard;
 import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
 import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.core.baking.ModelBaker;
-import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
 
 import javax.annotation.Nullable;
 import java.util.*;
@@ -20,7 +19,7 @@ import java.util.*;
  * Results are cached (keyed by the property mapping), returning in O(1) while the properties stay unchanged.
  *
  * <p>The currently scattered independent multipart merging logic
- * ({@link StateProviderBlockModel},
+ * ({@link decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel} lanes,
  *  VMM PublicRenderAPI) will all delegate here.
  */
 public class MultipartSelector {
@@ -160,8 +159,8 @@ public class MultipartSelector {
      * Face-preserving merge: keep per-{@link Direction} bucketing instead of flattening,
      * and route each sub-part through the atlas gate.
      * <p>
-     * Used by the connection/pane multipart paths ({@link StateProviderBlockModel} and the
-     * connection lane of {@code ResidentStateModel}), where the face map must survive the
+     * Used by the connection/pane multipart paths (the connection lane of
+     * {@code ResidentStateModel}), where the face map must survive the
      * merge so that cullfaces and per-direction still render like the vanilla pane/fence model.
      *
      * @param cases the multipart condition list (never null)

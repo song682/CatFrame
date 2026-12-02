@@ -11,7 +11,6 @@ import decok.dfcdvadstf.catframe.model.render.RenderJsonBlockModel;
 import decok.dfcdvadstf.catframe.model.state.*;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
-import decok.dfcdvadstf.catframe.model.state.block.StateProviderBlockModel;
 import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -285,18 +284,16 @@ public class ModernBlock extends Block implements IBlockStateProvider {
                 Block block = (Block) provider;
                 BlockstateJson bs = ModelManagerDataLoader.getBlockstateData(block);
                 if (bs != null) {
-                    // When a typed state definition exists (explicit .states(...) or obtained
-                    // via inheritance resolution), use ResidentStateModel's property-driven
-                    // matching; otherwise fall back to the provider's dynamic properties.
-                    BlockStateDefinition<?> def = ModelRegistry.getStateDefinition(block);
-                    if (def != null) {
-                        delegate = ResidentStateModel.builder(block)
-                                        .blockstate(bs)
-                                        .stateDefinition(def)
-                                        .build();
-                    } else {
-                        delegate = new StateProviderBlockModel(provider, bs, null);
-                    }
+                    // Single resident lane: the typed definition (explicit .states(...) or
+                    // inheritance-resolved) drives property matching; without one the
+                    // resident model consumes the provider's per-position property table
+                    // and then the legacy metadata key chain.
+                    BlockStateDefinition<?> def = provider.getStateDefinition();
+                    if (def == null) def = ModelRegistry.getStateDefinition(block);
+                    delegate = ResidentStateModel.builder(block)
+                                    .blockstate(bs)
+                                    .stateDefinition(def)
+                                    .build();
                 }
             }
             return delegate;

@@ -200,7 +200,15 @@ public final class Models {
             if (nsMap != null && name != null)
                 bs = nsMap.get(name);
 
-            // Resident block model (redirect mode allows bs to be null)
+            // Resident block model (redirect mode allows bs to be null). A state definition alone
+            // does not provide geometry; registering it would make MixinRenderBlocks swallow the
+            // vanilla render path and leave the block invisible.
+            if (bs == null && spec.redirect == null) {
+                CatFrame.logger.warn("Models: no blockstate JSON for {} ({}:{}); skipping resident model registration",
+                        Block.blockRegistry.getNameForObject(block), namespace, name);
+                continue;
+            }
+
             ResidentStateModel model = spec.buildBlockModel(bs);
             ModelRegistry.registeredBlockModels.put(block, model);
             count++;

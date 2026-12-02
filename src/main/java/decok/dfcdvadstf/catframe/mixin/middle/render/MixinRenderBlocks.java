@@ -47,7 +47,11 @@ public class MixinRenderBlocks {
         if (ModelRegistry.hasModel(block)) {
             boolean result = RenderDispatcher.renderBlock(
                     blockAccess, x, y, z, block, (RenderBlocks) (Object) this);
-            cir.setReturnValue(result);
+            // Only take over when CatFrame actually produced geometry. If resolution failed
+            // (for example a missing blockstate JSON), let the vanilla renderer continue.
+            if (result) {
+                cir.setReturnValue(true);
+            }
         }
     }
 

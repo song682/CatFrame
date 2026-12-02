@@ -16,6 +16,7 @@ import decok.dfcdvadstf.catframe.world.level.block.state.ComparatorMode;
 import decok.dfcdvadstf.catframe.world.level.block.state.DoubleBlockHalf;
 import decok.dfcdvadstf.catframe.world.level.block.state.DoorHingeSide;
 import decok.dfcdvadstf.catframe.world.level.block.state.Half;
+import decok.dfcdvadstf.catframe.world.level.block.state.PistonType;
 import decok.dfcdvadstf.catframe.world.level.block.state.RailShape;
 import decok.dfcdvadstf.catframe.world.level.block.state.SlabType;
 import decok.dfcdvadstf.catframe.world.level.block.state.StairsShape;
@@ -186,13 +187,14 @@ public final class VanillaStateDefinitions {
         public static final Property<ComparatorMode> COMPARATOR_MODE = EnumProperty.create("mode", ComparatorMode.class,
                         ComparatorMode.COMPARE, ComparatorMode.SUBTRACT);
 
-        // Piston facing (down/up/north/south/west/east - EnumFacing order) plus the extended/sticky flags
-        // BlockPistonBase meta[0:2]=facing, bit3=extended; BlockPistonExtension has the same layout but
-        // bit3=sticky
+        // Piston facing (down/up/north/south/west/east - EnumFacing order) plus the extended flag.
+        // Piston heads use PistonType for the same bit-3 position.
         public static final Property<Direction> PISTON_FACING = EnumProperty.create("facing", Direction.class,
                         Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
         public static final Property<String> EXTENDED = StateDefinitions.stringProp("extended", "false", "true");
+        // Legacy 1.7.10 sticky vocabulary retained for external compatibility.
         public static final Property<String> STICKY = StateDefinitions.stringProp("sticky", "false", "true");
+        public static final Property<PistonType> PISTON_TYPE = EnumProperty.create("type", PistonType.class);
 
         // ==================== Group four: ladder / lever / fence gate, etc. ====================
 
@@ -332,14 +334,17 @@ public final class VanillaStateDefinitions {
                         3, 0, false);
         public static final MappedMetaProperty<String> DELAY_META = smeta("delay", 0xC, 2, false, "1", "2", "3", "4");
 
-        // Piston facing (meta & 7 clamped to the six EnumFacing values) + extended / sticky flags (bit 3).
+        // Piston facing (meta & 7 clamped to the six EnumFacing values) + extended flag (bit 3).
         public static final EnumMetaProperty<Direction> PISTON_FACING_META = EnumMetaProperty.create("facing",
                         Direction.class,
                         Arrays.asList(Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST,
                                         Direction.EAST),
                         7, 0, false);
         public static final BooleanFlagProperty EXTENDED_FLAG = BooleanFlagProperty.flag("extended", 8);
+        // Legacy 1.7.10 sticky flag retained for external compatibility.
         public static final BooleanFlagProperty STICKY_FLAG = BooleanFlagProperty.flag("sticky", 8);
+        public static final EnumMetaProperty<PistonType> PISTON_TYPE_B3 = EnumMetaProperty.create("type",
+                        PistonType.class, Arrays.asList(PistonType.DEFAULT, PistonType.STICKY), 8, 3, false);
 
         // Trapdoor open flag (bit 2).
         public static final BooleanFlagProperty OPEN_B2 = BooleanFlagProperty.flag("open", 4);
@@ -905,7 +910,7 @@ public final class VanillaStateDefinitions {
                 Models.register(Blocks.unpowered_comparator).states(unpoweredDef).register();
         }
 
-        // ==================== Pistons (facing+extended / piston head facing+sticky)
+        // ==================== Pistons (facing+extended / piston head facing+type)
         // ====================
 
         private static void registerPistons() {
@@ -925,10 +930,10 @@ public final class VanillaStateDefinitions {
                                 .create();
                 Models.register(Blocks.sticky_piston).states(stickyDef).register();
 
-                // piston_head (BlockPistonExtension): facing[meta&7] + sticky[bit3]
+                // piston_head (BlockPistonExtension): facing[meta&7] + type[bit3: 0=normal,1=sticky]
                 // the stationary piston head block (piston_extension / BlockPistonMoving during movement is rendered via TileEntity and is not registered)
                 BlockStateDefinition<Block> headDef = new BlockStateDefinition.Builder<Block>(Blocks.piston_head)
-                                .add(PISTON_FACING_META, STICKY_FLAG)
+                                .add(PISTON_FACING_META, PISTON_TYPE_B3)
                                 .create();
                 Models.register(Blocks.piston_head).states(headDef).register();
         }

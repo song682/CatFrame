@@ -1,48 +1,48 @@
 {
     "variants": {
-        "facing=down,sticky=false": {
+        "facing=down,type=normal": {
             "model": "minecraft:block/piston_head",
             "x": 270
         },
-        "facing=down,sticky=true": {
+        "facing=down,type=sticky": {
             "model": "minecraft:block/piston_head_sticky",
             "x": 270
         },
-        "facing=up,sticky=false": {
+        "facing=up,type=normal": {
             "model": "minecraft:block/piston_head",
             "x": 90
         },
-        "facing=up,sticky=true": {
+        "facing=up,type=sticky": {
             "model": "minecraft:block/piston_head_sticky",
             "x": 90
         },
-        "facing=north,sticky=false": {
+        "facing=north,type=normal": {
             "model": "minecraft:block/piston_head"
         },
-        "facing=north,sticky=true": {
+        "facing=north,type=sticky": {
             "model": "minecraft:block/piston_head_sticky"
         },
-        "facing=south,sticky=false": {
+        "facing=south,type=normal": {
             "model": "minecraft:block/piston_head",
             "y": 180
         },
-        "facing=south,sticky=true": {
+        "facing=south,type=sticky": {
             "model": "minecraft:block/piston_head_sticky",
             "y": 180
         },
-        "facing=west,sticky=false": {
+        "facing=west,type=normal": {
             "model": "minecraft:block/piston_head",
             "y": 270
         },
-        "facing=west,sticky=true": {
+        "facing=west,type=sticky": {
             "model": "minecraft:block/piston_head_sticky",
             "y": 270
         },
-        "facing=east,sticky=false": {
+        "facing=east,type=normal": {
             "model": "minecraft:block/piston_head",
             "y": 90
         },
-        "facing=east,sticky=true": {
+        "facing=east,type=sticky": {
             "model": "minecraft:block/piston_head_sticky",
             "y": 90
         }

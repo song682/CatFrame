@@ -2,6 +2,7 @@ package decok.dfcdvadstf.catframe.adapter.vanilla.model;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import decok.dfcdvadstf.catframe.core.Direction;
 import decok.dfcdvadstf.catframe.model.state.BlockState;
 import decok.dfcdvadstf.catframe.model.state.RenderPredicate;
 import decok.dfcdvadstf.catframe.model.state.StateUpdateContext;
@@ -36,9 +37,9 @@ import static net.minecraft.util.Direction.rotateOpposite;
  * re-decoded from raw metadata. World-dependent properties (corner {@code shape}, connection
  * flags, cross-half door {@code facing}/{@code hinge}/{@code open}) are computed here.
  * <p>
- * Most properties live in the string domain; dedicated state vocabularies use {@link Half},
- * {@link SlabType}, {@link DoubleBlockHalf}, {@link StairsShape}, and {@link DoorHingeSide}. Flag values
- * are the literals {@code "true"} / {@code "false"}, and enum values serialize through
+ * Most properties live in the string domain; dedicated state vocabularies use {@link Direction},
+ * {@link Half}, {@link SlabType}, {@link DoubleBlockHalf}, {@link StairsShape}, and {@link DoorHingeSide}.
+ * Flag values are the literals {@code "true"} / {@code "false"}, and enum values serialize through
  * {@link decok.dfcdvadstf.catframe.core.StringRepresentable}. Meta decoding of a neighbouring block
  * always goes through the declared property instance, keeping a single decode implementation per
  * property - accessor order and clamping are decided by that property alone.
@@ -92,7 +93,7 @@ public final class VanillaStateUpdaters {
      */
     public static final StateUpdater STAIRS = (ctx, state) -> {
         if (ctx.world == null) return state;
-        MetaBlockProperty<String> facingProp = VanillaStateDefinitions.STAIR_FACING_META;
+        MetaBlockProperty<Direction> facingProp = VanillaStateDefinitions.STAIR_FACING_META;
         int facing = facingProp.getInternalIndex(state.getValue(facingProp));
         int half = halfIndex(state);
         return state.setValue(VanillaStateDefinitions.STAIR_SHAPE, computeShape(ctx, facing, half));
@@ -154,7 +155,7 @@ public final class VanillaStateUpdaters {
         int meta = ctx.world.getBlockMetadata(x, ctx.y, z);
         MetaBlockProperty<Half> halfProp = VanillaStateDefinitions.HALF_BOTTOM_TOP_B2;
         if (halfProp.getInternalIndex(halfProp.decode(meta)) != half) return null;
-        MetaBlockProperty<String> facingProp = VanillaStateDefinitions.STAIR_FACING_META;
+        MetaBlockProperty<Direction> facingProp = VanillaStateDefinitions.STAIR_FACING_META;
         return facingProp.getInternalIndex(facingProp.decode(meta));
     }
 
@@ -312,7 +313,7 @@ public final class VanillaStateUpdaters {
 
     // Cross-half decoders: each one maps the other half's metadata through the value list of the
     // property that declares it, so the ordering / vocabulary has a single source of truth.
-    private static final MappedMetaProperty<String> DOOR_FACING_DECODE = MappedMetaProperty.of(
+    private static final MappedMetaProperty<Direction> DOOR_FACING_DECODE = MappedMetaProperty.of(
             "door_facing_meta", VanillaStateDefinitions.DOOR_FACING.getValues(), 3, 0, false);
     private static final MappedMetaProperty<DoorHingeSide> DOOR_HINGE_DECODE = MappedMetaProperty.of(
             "door_hinge_meta", VanillaStateDefinitions.DOOR_HINGE.getValues(), 1, 0, false);

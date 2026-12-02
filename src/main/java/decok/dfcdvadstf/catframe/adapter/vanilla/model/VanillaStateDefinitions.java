@@ -109,8 +109,8 @@ public final class VanillaStateDefinitions {
                         "brick", "stone_brick", "nether_brick", "quartz");
 
         // Anvil
-        public static final Property<String> ANVIL_FACING = StateDefinitions.stringProp("facing", "north", "east",
-                        "south", "west");
+        public static final Property<Direction> ANVIL_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
         public static final Property<String> ANVIL_DAMAGE = StateDefinitions.stringProp("damage", "0", "1", "2");
 
         // Crop age
@@ -118,8 +118,8 @@ public final class VanillaStateDefinitions {
                         "6", "7");
 
         // Hopper
-        public static final Property<String> HOPPER_FACING = StateDefinitions.stringProp("facing", "down", "north",
-                        "south", "west", "east");
+        public static final Property<Direction> HOPPER_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
         public static final Property<String> POWERED = StateDefinitions.stringProp("powered", "false", "true");
 
         // Quartz block
@@ -127,8 +127,8 @@ public final class VanillaStateDefinitions {
                         "chiseled_quartz_block", "quartz_pillar");
 
         // Stairs
-        public static final Property<String> STAIR_FACING = StateDefinitions.stringProp("facing", "east", "west",
-                        "south", "north");
+        public static final Property<Direction> STAIR_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH);
         public static final Property<StairsShape> STAIR_SHAPE = EnumProperty.create("shape", StairsShape.class,
                         StairsShape.STRAIGHT, StairsShape.INNER_LEFT, StairsShape.INNER_RIGHT,
                         StairsShape.OUTER_LEFT, StairsShape.OUTER_RIGHT);
@@ -144,17 +144,17 @@ public final class VanillaStateDefinitions {
                         "spruce", "birch", "jungle", "acacia", "big_oak");
 
         // Torch facing (east/west/south/north wall-mounted, standing on the ground)
-        public static final Property<String> TORCH_FACING = StateDefinitions.stringProp("facing", "east", "west",
-                        "south", "north", "standing");
+        public static final Property<TorchFacing> TORCH_FACING = EnumProperty.create("facing", TorchFacing.class,
+                        TorchFacing.EAST, TorchFacing.WEST, TorchFacing.SOUTH, TorchFacing.NORTH, TorchFacing.STANDING);
 
         // Trapdoor
-        public static final Property<String> TRAPDOOR_FACING = StateDefinitions.stringProp("facing", "north", "south",
-                        "east", "west");
+        public static final Property<Direction> TRAPDOOR_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
         public static final Property<String> OPEN = StateDefinitions.stringProp("open", "false", "true");
 
         // Doors (iron + wooden): the facing values align with the DOOR updater's 1.8 mapping table (east/south/west/north)
-        public static final Property<String> DOOR_FACING = StateDefinitions.stringProp("facing", "east", "south",
-                        "west", "north");
+        public static final Property<Direction> DOOR_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.NORTH);
         public static final Property<DoubleBlockHalf> DOOR_HALF = EnumProperty.create("half",
                         DoubleBlockHalf.class, DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER);
         public static final Property<DoorHingeSide> DOOR_HINGE = EnumProperty.create("hinge", DoorHingeSide.class,
@@ -179,8 +179,8 @@ public final class VanillaStateDefinitions {
                         "true");
 
         // Repeater / comparator facing (output direction)
-        public static final Property<String> DIODE_FACING = StateDefinitions.stringProp("facing", "north", "east",
-                        "south", "west");
+        public static final Property<Direction> DIODE_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
         public static final Property<String> DELAY = StateDefinitions.stringProp("delay", "1", "2", "3", "4");
         public static final Property<ComparatorMode> COMPARATOR_MODE = EnumProperty.create("mode", ComparatorMode.class,
                         ComparatorMode.COMPARE, ComparatorMode.SUBTRACT);
@@ -188,40 +188,40 @@ public final class VanillaStateDefinitions {
         // Piston facing (down/up/north/south/west/east - EnumFacing order) plus the extended/sticky flags
         // BlockPistonBase meta[0:2]=facing, bit3=extended; BlockPistonExtension has the same layout but
         // bit3=sticky
-        public static final Property<String> PISTON_FACING = StateDefinitions.stringProp("facing", "down", "up",
-                        "north", "south", "west", "east");
+        public static final Property<Direction> PISTON_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
         public static final Property<String> EXTENDED = StateDefinitions.stringProp("extended", "false", "true");
         public static final Property<String> STICKY = StateDefinitions.stringProp("sticky", "false", "true");
 
         // ==================== Group four: ladder / lever / fence gate, etc. ====================
 
         // Ladder facing (north/south/west/east)
-        public static final Property<String> LADDER_FACING = StateDefinitions.stringProp("facing", "north", "south",
-                        "west", "east");
+        public static final Property<Direction> LADDER_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
 
         // Lever facing (east/west/south/north/up/down)
-        public static final Property<String> LEVER_FACING = StateDefinitions.stringProp("facing", "east", "west",
-                        "south", "north", "up", "down");
+        public static final Property<Direction> LEVER_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH, Direction.UP, Direction.DOWN);
 
         // Fence gate facing (south/west/north/east - BlockDirectional order)
-        public static final Property<String> FENCE_GATE_FACING = StateDefinitions.stringProp("facing", "south", "west",
-                        "north", "east");
+        public static final Property<Direction> FENCE_GATE_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST);
 
         // Pumpkin facing (south/east/north/west - special order)
-        public static final Property<String> PUMPKIN_FACING = StateDefinitions.stringProp("facing", "south", "east",
-                        "north", "west");
+        public static final Property<Direction> PUMPKIN_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.SOUTH, Direction.EAST, Direction.NORTH, Direction.WEST);
 
         // Dispenser/dropper facing (down/up/north/south/west/east - EnumFacing order)
-        public static final Property<String> DISPENSER_FACING = StateDefinitions.stringProp("facing", "down", "up",
-                        "north", "south", "west", "east");
+        public static final Property<Direction> DISPENSER_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
 
         // Button facing (east/west/south/north - wall-mounted only)
-        public static final Property<String> BUTTON_FACING = StateDefinitions.stringProp("facing", "east", "west",
-                        "south", "north");
+        public static final Property<Direction> BUTTON_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH);
 
         // Furnace facing (north/south/west/east)
-        public static final Property<String> FURNACE_FACING = StateDefinitions.stringProp("facing", "north", "south",
-                        "west", "east");
+        public static final Property<Direction> FURNACE_FACING = EnumProperty.create("facing", Direction.class,
+                        Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
 
         // ==================== Property-level metadata byte mapping (per-property decode) ====================
         //
@@ -260,10 +260,18 @@ public final class VanillaStateDefinitions {
                         DoubleBlockHalf.class, Arrays.asList(DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER), 8, 3, false);
 
         // Stairs / trapdoor facing (linear meta & 3, block-specific value order).
-        public static final MappedMetaProperty<String> STAIR_FACING_META = smeta("facing", 3, 0, false,
-                        "east", "west", "south", "north");
-        public static final MappedMetaProperty<String> TRAPDOOR_FACING_META = smeta("facing", 3, 0, false,
-                        "north", "south", "east", "west");
+        public static final EnumMetaProperty<Direction> STAIR_FACING_META = EnumMetaProperty.create("facing",
+                        Direction.class, Arrays.asList(Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH),
+                        3, 0, false);
+        public static final EnumMetaProperty<Direction> TRAPDOOR_FACING_META = EnumMetaProperty.create("facing",
+                        Direction.class, Arrays.asList(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST),
+                        3, 0, false);
+        public static final EnumMetaProperty<Direction> FENCE_GATE_FACING_META = EnumMetaProperty.create("facing",
+                        Direction.class, Arrays.asList(Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST),
+                        3, 0, false);
+        public static final EnumMetaProperty<Direction> PUMPKIN_FACING_META = EnumMetaProperty.create("facing",
+                        Direction.class, Arrays.asList(Direction.SOUTH, Direction.EAST, Direction.NORTH, Direction.WEST),
+                        3, 0, false);
 
         // Single-variant clamp fields (mask 0x7 or full nibble, clamped to the last value).
         public static final MappedMetaProperty<String> SAPLING_VARIANT_META = smeta("variant", 7, 0, false,
@@ -290,21 +298,26 @@ public final class VanillaStateDefinitions {
                         "sunflower", "lilac", "double_grass", "double_fern", "rose_bush", "peony");
 
         // Anvil facing + damage.
-        public static final MappedMetaProperty<String> ANVIL_FACING_META = smeta("facing", 3, 0, false,
-                        "north", "east", "south", "west");
+        public static final EnumMetaProperty<Direction> ANVIL_FACING_META = EnumMetaProperty.create("facing",
+                        Direction.class, Arrays.asList(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST),
+                        3, 0, false);
         public static final MappedMetaProperty<String> ANVIL_DAMAGE_META = smeta("damage", 0xC, 2, false, "0", "1", "2");
 
         // Cauldron level / redstone power / repeater delay + facing.
         public static final MappedMetaProperty<String> LEVEL_META = smeta("level", 3, 0, false, "0", "1", "2", "3");
         public static final MappedMetaProperty<String> POWER_META = smeta("power", 0xF, 0, false,
                         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15");
-        public static final MappedMetaProperty<String> DIODE_FACING_META = smeta("facing", 3, 0, false,
-                        "north", "east", "south", "west");
+        public static final EnumMetaProperty<Direction> DIODE_FACING_META = EnumMetaProperty.create("facing",
+                        Direction.class, Arrays.asList(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST),
+                        3, 0, false);
         public static final MappedMetaProperty<String> DELAY_META = smeta("delay", 0xC, 2, false, "1", "2", "3", "4");
 
         // Piston facing (meta & 7 clamped to the six EnumFacing values) + extended / sticky flags (bit 3).
-        public static final MappedMetaProperty<String> PISTON_FACING_META = smeta("facing", 7, 0, false,
-                        "down", "up", "north", "south", "west", "east");
+        public static final EnumMetaProperty<Direction> PISTON_FACING_META = EnumMetaProperty.create("facing",
+                        Direction.class,
+                        Arrays.asList(Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST,
+                                        Direction.EAST),
+                        7, 0, false);
         public static final BooleanFlagProperty EXTENDED_FLAG = BooleanFlagProperty.flag("extended", 8);
         public static final BooleanFlagProperty STICKY_FLAG = BooleanFlagProperty.flag("sticky", 8);
 
@@ -363,9 +376,9 @@ public final class VanillaStateDefinitions {
         public static final TableMetaProperty<String> QUARTZ_TYPE_META = TableMetaProperty.of("type",
                         Arrays.asList("quartz_block", "chiseled_quartz_block", "quartz_pillar"), 0xF, 0, "quartz_block",
                         "quartz_block", "chiseled_quartz_block", "quartz_pillar", "quartz_pillar", "quartz_pillar");
-        public static final TableMetaProperty<String> QUARTZ_AXIS_META = TableMetaProperty.of("axis",
-                        Arrays.asList("y", "x", "z"), 0xF, 0, "y",
-                        null, null, null, "x", "z");
+        public static final TableMetaProperty<Direction.Axis> QUARTZ_AXIS_META = TableMetaProperty.of("axis",
+                        Arrays.asList(Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z), 0xF, 0, Direction.Axis.Y,
+                        null, null, null, Direction.Axis.X, Direction.Axis.Z);
 
         // Comparator mode / powered bit fields. The lit comparator always reports powered=true, so its
         // powered property is a constant one-value field (mask 0 -> raw 0 regardless of meta).
@@ -904,7 +917,7 @@ public final class VanillaStateDefinitions {
         private static void registerFenceGate() {
                 // fence_gate: facing={south,west,north,east}[meta&3] + open[bit2] - both decode their own bit fields
                 BlockStateDefinition<Block> def = new BlockStateDefinition.Builder<Block>(Blocks.fence_gate)
-                                .add(smeta("facing", 3, 0, false, "south", "west", "north", "east"),
+                                .add(FENCE_GATE_FACING_META,
                                                 BooleanFlagProperty.flag("open", 4))
                                 .create();
                 Models.register(Blocks.fence_gate).states(def).register();
@@ -914,7 +927,7 @@ public final class VanillaStateDefinitions {
 
         private static void registerPumpkins() {
                 // pumpkin/lit_pumpkin: facing={south,east,north,west}[meta&3] - linear field, decode lives in the property
-                Property<String> pumpkinFacing = smeta("facing", 3, 0, false, "south", "east", "north", "west");
+                Property<Direction> pumpkinFacing = PUMPKIN_FACING_META;
                 singleMeta(Blocks.pumpkin, pumpkinFacing);
                 singleMeta(Blocks.lit_pumpkin, pumpkinFacing);
         }

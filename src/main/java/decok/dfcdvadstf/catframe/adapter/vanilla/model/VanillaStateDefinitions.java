@@ -11,6 +11,8 @@ import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
 import decok.dfcdvadstf.catframe.model.state.property.Property;
 import decok.dfcdvadstf.catframe.model.state.property.StateDefinitions;
 import decok.dfcdvadstf.catframe.model.state.property.TableMetaProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.Half;
+import decok.dfcdvadstf.catframe.world.level.block.state.TorchFacing;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockRotatedPillar;
 import net.minecraft.block.BlockSlab;
@@ -31,10 +33,10 @@ import java.util.Arrays;
  * Each def's {@code getStateFromMeta(meta)} reproduces the same {@code {property:value}} mapping emitted by the
  * old lambdas; variant matching uniformly goes through {@code RenderDispatcher.buildVariantKey} (alphabetical +
  * {@code toString()}),
- * so the final variant key is byte-identical to the old path. All properties use
- * {@link StateDefinitions#stringProp}
- * (the value is the string itself, so {@code toString()} aligns exactly with the variant key values in the
- * blockstate JSON).
+ * so the final variant key is byte-identical to the old path. String-valued properties use
+ * {@link StateDefinitions#stringProp}; enum-valued properties use {@link EnumMetaProperty} and
+ * {@link decok.dfcdvadstf.catframe.core.StringRepresentable} so their serialized names align exactly
+ * with the variant key values in the blockstate JSON.
  *
  * <h3>World-computed properties</h3>
  * Stair {@code shape}, pane {@code north/east/south/west}, door cross-half fields and the other
@@ -237,9 +239,12 @@ public final class VanillaStateDefinitions {
         public static final MappedMetaProperty<String> LOG2_WOOD_META = smeta("wood", 1, 0, false,
                         "acacia", "dark_oak");
 
-        // Slab/stairs/plant half bit fields: half lives on bit 3 for most blocks, bit 2 for stairs.
-        public static final MappedMetaProperty<String> HALF_BOTTOM_TOP_B3 = smeta("half", 8, 3, false, "bottom", "top");
-        public static final MappedMetaProperty<String> HALF_BOTTOM_TOP_B2 = smeta("half", 4, 2, false, "bottom", "top");
+        // Slab/stairs half bit fields: half lives on bit 3 for most blocks, bit 2 for stairs.
+        // Metadata encodes 0=bottom, 1=top, so the property domain keeps that order.
+        public static final EnumMetaProperty<Half> HALF_BOTTOM_TOP_B3 = EnumMetaProperty.create("half",
+                        Half.class, Arrays.asList(Half.BOTTOM, Half.TOP), 8, 3, false);
+        public static final EnumMetaProperty<Half> HALF_BOTTOM_TOP_B2 = EnumMetaProperty.create("half",
+                        Half.class, Arrays.asList(Half.BOTTOM, Half.TOP), 4, 2, false);
         public static final MappedMetaProperty<String> HALF_LOWER_UPPER_B3 = smeta("half", 8, 3, false, "lower", "upper");
 
         // Stairs / trapdoor facing (linear meta & 3, block-specific value order).

@@ -8,6 +8,7 @@ import decok.dfcdvadstf.catframe.model.state.StateUpdateContext;
 import decok.dfcdvadstf.catframe.model.state.StateUpdater;
 import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
 import decok.dfcdvadstf.catframe.model.state.property.MetaBlockProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.Half;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFence;
 import net.minecraft.block.BlockPane;
@@ -31,9 +32,9 @@ import static net.minecraft.util.Direction.rotateOpposite;
  * re-decoded from raw metadata. World-dependent properties (corner {@code shape}, connection
  * flags, cross-half door {@code facing}/{@code hinge}/{@code open}) are computed here.
  * <p>
- * All properties live in the string domain ({@link VanillaStateDefinitions} declares
- * {@code Property<String>} / {@code MappedMetaProperty<String>}), so flag values are the literals
- * {@code "true"} / {@code "false"} and enums are their serialized names. Meta decoding of a
+ * Most properties live in the string domain; stair/slab/trapdoor {@code half} uses the
+ * {@link Half} enum. Flag values are the literals {@code "true"} / {@code "false"}, and enum values
+ * serialize through {@link decok.dfcdvadstf.catframe.core.StringRepresentable}. Meta decoding of a
  * neighbouring block always goes through the declared property instance, keeping a single decode
  * implementation per property - accessor order and clamping are decided by that property alone.
  * <ul>
@@ -146,7 +147,7 @@ public final class VanillaStateUpdaters {
         Block block = ctx.world.getBlock(x, ctx.y, z);
         if (!(block instanceof BlockStairs)) return null;
         int meta = ctx.world.getBlockMetadata(x, ctx.y, z);
-        MetaBlockProperty<String> halfProp = VanillaStateDefinitions.HALF_BOTTOM_TOP_B2;
+        MetaBlockProperty<Half> halfProp = VanillaStateDefinitions.HALF_BOTTOM_TOP_B2;
         if (halfProp.getInternalIndex(halfProp.decode(meta)) != half) return null;
         MetaBlockProperty<String> facingProp = VanillaStateDefinitions.STAIR_FACING_META;
         return facingProp.getInternalIndex(facingProp.decode(meta));
@@ -154,7 +155,7 @@ public final class VanillaStateUpdaters {
 
     /** Reads the stair half from the base state (meta bit 2) as its internal index. */
     private static int halfIndex(BlockState state) {
-        MetaBlockProperty<String> halfProp = VanillaStateDefinitions.HALF_BOTTOM_TOP_B2;
+        MetaBlockProperty<Half> halfProp = VanillaStateDefinitions.HALF_BOTTOM_TOP_B2;
         return halfProp.getInternalIndex(state.getValue(halfProp));
     }
 

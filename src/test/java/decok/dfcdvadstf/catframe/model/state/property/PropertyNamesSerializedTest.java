@@ -1,6 +1,7 @@
 package decok.dfcdvadstf.catframe.model.state.property;
 
-import decok.dfcdvadstf.catframe.adapter.vanilla.model.TorchFacing;
+import decok.dfcdvadstf.catframe.world.level.block.state.Half;
+import decok.dfcdvadstf.catframe.world.level.block.state.TorchFacing;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -33,6 +34,26 @@ public class PropertyNamesSerializedTest {
         for (String name : facing.getNames()) {
             assertEquals(name, facing.getName(facing.getValueByName(name)));
         }
+    }
+
+    @Test
+    public void halfMetaPropertyUsesSerializedNamesAndMetadataMapping() {
+        EnumMetaProperty<Half> half = EnumMetaProperty.create("half", Half.class,
+                java.util.Arrays.asList(Half.BOTTOM, Half.TOP), 8, 3, false);
+
+        assertEquals("top", Half.TOP.toString());
+        assertEquals(java.util.Arrays.asList("bottom", "top"), half.getNames());
+        assertEquals(Half.BOTTOM, half.getValueByName("bottom"));
+        assertEquals(Half.TOP, half.getValueByName("top"));
+        assertEquals(Half.BOTTOM, half.decode(0));
+        assertEquals(Half.TOP, half.decode(8));
+        assertEquals(11, half.getMeta(Half.TOP, 3));
+        assertEquals(3, half.getMeta(Half.BOTTOM, 11));
+
+        EnumMetaProperty<Half> stairHalf = EnumMetaProperty.create("half", Half.class,
+                java.util.Arrays.asList(Half.BOTTOM, Half.TOP), 4, 2, false);
+        assertEquals(Half.BOTTOM, stairHalf.decode(3));
+        assertEquals(Half.TOP, stairHalf.decode(7));
     }
 
     @Test

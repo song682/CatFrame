@@ -192,8 +192,6 @@ public final class VanillaStateDefinitions {
         public static final Property<Direction> PISTON_FACING = EnumProperty.create("facing", Direction.class,
                         Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
         public static final Property<String> EXTENDED = StateDefinitions.stringProp("extended", "false", "true");
-        // Legacy 1.7.10 sticky vocabulary retained for external compatibility.
-        public static final Property<String> STICKY = StateDefinitions.stringProp("sticky", "false", "true");
         public static final Property<PistonType> PISTON_TYPE = EnumProperty.create("type", PistonType.class);
 
         // ==================== Group four: ladder / lever / fence gate, etc. ====================
@@ -341,8 +339,6 @@ public final class VanillaStateDefinitions {
                                         Direction.EAST),
                         7, 0, false);
         public static final BooleanFlagProperty EXTENDED_FLAG = BooleanFlagProperty.flag("extended", 8);
-        // Legacy 1.7.10 sticky flag retained for external compatibility.
-        public static final BooleanFlagProperty STICKY_FLAG = BooleanFlagProperty.flag("sticky", 8);
         public static final EnumMetaProperty<PistonType> PISTON_TYPE_B3 = EnumMetaProperty.create("type",
                         PistonType.class, Arrays.asList(PistonType.DEFAULT, PistonType.STICKY), 8, 3, false);
 

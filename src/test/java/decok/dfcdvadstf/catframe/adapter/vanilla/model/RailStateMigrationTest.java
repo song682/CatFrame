@@ -69,13 +69,14 @@ public class RailStateMigrationTest {
 
     @Test
     public void poweredRailMetadataMasksShapeAndReadsPowerBit() {
-        for (int meta = 0; meta < POWERED_SHAPES.length; meta++) {
-            assertEquals(POWERED_SHAPES[meta], VanillaStateDefinitions.POWERED_RAIL_SHAPE_META.decode(meta));
+        for (int meta = 0; meta < 16; meta++) {
+            int rawShape = meta & 7;
+            RailShape expectedShape = rawShape < POWERED_SHAPES.length
+                    ? POWERED_SHAPES[rawShape]
+                    : RailShape.NORTH_SOUTH;
+            assertEquals(expectedShape, VanillaStateDefinitions.POWERED_RAIL_SHAPE_META.decode(meta));
+            assertEquals((meta & 8) != 0, VanillaStateDefinitions.RAIL_POWERED_B3.decode(meta));
         }
-        assertEquals(RailShape.NORTH_SOUTH, VanillaStateDefinitions.POWERED_RAIL_SHAPE_META.decode(6));
-        assertEquals(RailShape.NORTH_SOUTH, VanillaStateDefinitions.POWERED_RAIL_SHAPE_META.decode(7));
-        assertEquals(Boolean.FALSE, VanillaStateDefinitions.RAIL_POWERED_B3.decode(0));
-        assertEquals(Boolean.TRUE, VanillaStateDefinitions.RAIL_POWERED_B3.decode(8));
         assertEquals(11, VanillaStateDefinitions.RAIL_POWERED_B3.getMeta(Boolean.TRUE, 3));
         assertEquals(3, VanillaStateDefinitions.RAIL_POWERED_B3.getMeta(Boolean.FALSE, 11));
     }
@@ -95,7 +96,22 @@ public class RailStateMigrationTest {
                 .create();
         Set<String> poweredKeys = variantKeys("powered_rail.json");
         for (int meta = 0; meta < 16; meta++) {
-            assertTrue(poweredKeys.contains(powered.getStateFromMeta(meta).toVariantKey()));
+            String key = powered.getStateFromMeta(meta).toVariantKey();
+            assertTrue(poweredKeys.contains(key));
+            assertTrue(variantKeys("detector_rail.json").contains(key));
+            assertTrue(variantKeys("activator_rail.json").contains(key));
+        }
+    }
+
+    @Test
+    public void poweredBitSelectsOnModelsForAllPoweredRails() throws IOException {
+        for (String fileName : new String[] { "powered_rail.json", "detector_rail.json", "activator_rail.json" }) {
+            JsonObject variants = variants(fileName);
+            for (Map.Entry<String, JsonElement> entry : variants.entrySet()) {
+                boolean powered = entry.getKey().contains("powered=true");
+                String modelId = entry.getValue().getAsJsonObject().get("model").getAsString();
+                assertEquals(fileName + ": " + entry.getKey(), powered, modelId.contains("_on"));
+            }
         }
     }
 
@@ -119,21 +135,27 @@ public class RailStateMigrationTest {
     }
 
     private static Set<String> variantKeys(String fileName) throws IOException {
+        Set<String> keys = new HashSet<String>();
+        for (Map.Entry<String, JsonElement> entry : variants(fileName).entrySet()) {
+            keys.add(entry.getKey());
+        }
+        return keys;
+    }
+
+    private static JsonObject variants(String fileName) throws IOException {
         String resource = "/assets/minecraft/blockstates/" + fileName;
         try (InputStream in = RailStateMigrationTest.class.getResourceAsStream(resource)) {
             assertNotNull(fileName, in);
             Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
             JsonObject root = new JsonParser().parse(reader).getAsJsonObject();
             JsonObject variants = root.getAsJsonObject("variants");
-            Set<String> keys = new HashSet<String>();
             for (Map.Entry<String, JsonElement> entry : variants.entrySet()) {
-                keys.add(entry.getKey());
                 String modelId = entry.getValue().getAsJsonObject().get("model").getAsString();
                 String[] id = modelId.split(":", 2);
                 String modelResource = "/assets/" + id[0] + "/models/" + id[1] + ".json";
                 assertNotNull(modelId, RailStateMigrationTest.class.getResource(modelResource));
             }
-            return keys;
+            return variants;
         }
     }
 }

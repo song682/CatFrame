@@ -16,6 +16,7 @@ import decok.dfcdvadstf.catframe.world.level.block.state.ComparatorMode;
 import decok.dfcdvadstf.catframe.world.level.block.state.DoubleBlockHalf;
 import decok.dfcdvadstf.catframe.world.level.block.state.DoorHingeSide;
 import decok.dfcdvadstf.catframe.world.level.block.state.Half;
+import decok.dfcdvadstf.catframe.world.level.block.state.RailShape;
 import decok.dfcdvadstf.catframe.world.level.block.state.SlabType;
 import decok.dfcdvadstf.catframe.world.level.block.state.StairsShape;
 import decok.dfcdvadstf.catframe.world.level.block.state.TorchFacing;
@@ -259,6 +260,25 @@ public final class VanillaStateDefinitions {
         public static final EnumMetaProperty<DoubleBlockHalf> HALF_LOWER_UPPER_B3 = EnumMetaProperty.create("half",
                         DoubleBlockHalf.class, Arrays.asList(DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER), 8, 3, false);
 
+        // Rail shape is already computed by vanilla and stored in metadata; powered rails use bit 3.
+        public static final TableMetaProperty<RailShape> RAIL_SHAPE_META = TableMetaProperty.of("shape",
+                        Arrays.asList(RailShape.NORTH_SOUTH, RailShape.EAST_WEST, RailShape.ASCENDING_EAST,
+                                        RailShape.ASCENDING_WEST, RailShape.ASCENDING_NORTH, RailShape.ASCENDING_SOUTH,
+                                        RailShape.SOUTH_EAST, RailShape.SOUTH_WEST, RailShape.NORTH_WEST,
+                                        RailShape.NORTH_EAST),
+                        0xF, 0, RailShape.NORTH_SOUTH,
+                        RailShape.NORTH_SOUTH, RailShape.EAST_WEST, RailShape.ASCENDING_EAST,
+                        RailShape.ASCENDING_WEST, RailShape.ASCENDING_NORTH, RailShape.ASCENDING_SOUTH,
+                        RailShape.SOUTH_EAST, RailShape.SOUTH_WEST, RailShape.NORTH_WEST, RailShape.NORTH_EAST);
+        public static final TableMetaProperty<RailShape> POWERED_RAIL_SHAPE_META = TableMetaProperty.of("shape",
+                        Arrays.asList(RailShape.NORTH_SOUTH, RailShape.EAST_WEST, RailShape.ASCENDING_EAST,
+                                        RailShape.ASCENDING_WEST, RailShape.ASCENDING_NORTH, RailShape.ASCENDING_SOUTH),
+                        7, 0, RailShape.NORTH_SOUTH,
+                        RailShape.NORTH_SOUTH, RailShape.EAST_WEST, RailShape.ASCENDING_EAST,
+                        RailShape.ASCENDING_WEST, RailShape.ASCENDING_NORTH, RailShape.ASCENDING_SOUTH);
+        public static final MappedMetaProperty<Boolean> RAIL_POWERED_B3 = MappedMetaProperty.of("powered",
+                        Arrays.asList(Boolean.FALSE, Boolean.TRUE), 8, 3, false);
+
         // Stairs / trapdoor facing (linear meta & 3, block-specific value order).
         public static final EnumMetaProperty<Direction> STAIR_FACING_META = EnumMetaProperty.create("facing",
                         Direction.class, Arrays.asList(Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH),
@@ -412,6 +432,7 @@ public final class VanillaStateDefinitions {
                 registerDoubleSlabs();
                 registerWoodenSlab();
                 registerTorches();
+                registerRails();
                 registerTrapdoor();
                 registerDoors();
                 registerCauldron();
@@ -770,6 +791,23 @@ public final class VanillaStateDefinitions {
                 singleMeta(Blocks.torch, TORCH_FACING_TABLE);
                 singleMeta(Blocks.redstone_torch, TORCH_FACING_TABLE);
                 singleMeta(Blocks.unlit_redstone_torch, TORCH_FACING_TABLE);
+        }
+
+        // ==================== Rails (shape static, powered bit for powered/detector/activator) ====================
+
+        private static void registerRails() {
+                BlockStateDefinition<Block> railDef = new BlockStateDefinition.Builder<Block>(Blocks.rail)
+                                .add(RAIL_SHAPE_META)
+                                .create();
+                Models.register(Blocks.rail).states(railDef).register();
+
+                Block[] poweredRails = { Blocks.golden_rail, Blocks.detector_rail, Blocks.activator_rail };
+                for (Block rail : poweredRails) {
+                        BlockStateDefinition<Block> def = new BlockStateDefinition.Builder<Block>(rail)
+                                        .add(RAIL_POWERED_B3, POWERED_RAIL_SHAPE_META)
+                                        .create();
+                        Models.register(rail).states(def).register();
+                }
         }
 
         // ==================== Trapdoor (facing+half+open) ====================

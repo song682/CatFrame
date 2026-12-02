@@ -8,7 +8,11 @@ import decok.dfcdvadstf.catframe.model.state.StateUpdateContext;
 import decok.dfcdvadstf.catframe.model.state.StateUpdater;
 import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
 import decok.dfcdvadstf.catframe.model.state.property.MetaBlockProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.DoubleBlockHalf;
+import decok.dfcdvadstf.catframe.world.level.block.state.DoorHingeSide;
 import decok.dfcdvadstf.catframe.world.level.block.state.Half;
+import decok.dfcdvadstf.catframe.world.level.block.state.SlabType;
+import decok.dfcdvadstf.catframe.world.level.block.state.StairsShape;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFence;
 import net.minecraft.block.BlockPane;
@@ -32,11 +36,12 @@ import static net.minecraft.util.Direction.rotateOpposite;
  * re-decoded from raw metadata. World-dependent properties (corner {@code shape}, connection
  * flags, cross-half door {@code facing}/{@code hinge}/{@code open}) are computed here.
  * <p>
- * Most properties live in the string domain; stair/slab/trapdoor {@code half} uses the
- * {@link Half} enum. Flag values are the literals {@code "true"} / {@code "false"}, and enum values
- * serialize through {@link decok.dfcdvadstf.catframe.core.StringRepresentable}. Meta decoding of a
- * neighbouring block always goes through the declared property instance, keeping a single decode
- * implementation per property - accessor order and clamping are decided by that property alone.
+ * Most properties live in the string domain; dedicated state vocabularies use {@link Half},
+ * {@link SlabType}, {@link DoubleBlockHalf}, {@link StairsShape}, and {@link DoorHingeSide}. Flag values
+ * are the literals {@code "true"} / {@code "false"}, and enum values serialize through
+ * {@link decok.dfcdvadstf.catframe.core.StringRepresentable}. Meta decoding of a neighbouring block
+ * always goes through the declared property instance, keeping a single decode implementation per
+ * property - accessor order and clamping are decided by that property alone.
  * <ul>
  * <li>{@link #STAIRS} - stair corner shape ({@code shape}; facing/half read typed from the base state)</li>
  * <li>{@link #PANE} - glass pane / iron bars / wall / fence connections (north/east/south/west)</li>
@@ -59,12 +64,12 @@ public final class VanillaStateUpdaters {
 
     // ==================== Stairs ====================
 
-    /** Stair shape literals; the order must match {@link VanillaStateDefinitions#STAIR_SHAPE}. */
-    private static final String SHAPE_STRAIGHT = "straight";
-    private static final String SHAPE_INNER_LEFT = "inner_left";
-    private static final String SHAPE_INNER_RIGHT = "inner_right";
-    private static final String SHAPE_OUTER_LEFT = "outer_left";
-    private static final String SHAPE_OUTER_RIGHT = "outer_right";
+    /** Stair shape values; the order must match {@link VanillaStateDefinitions#STAIR_SHAPE}. */
+    private static final StairsShape SHAPE_STRAIGHT = StairsShape.STRAIGHT;
+    private static final StairsShape SHAPE_INNER_LEFT = StairsShape.INNER_LEFT;
+    private static final StairsShape SHAPE_INNER_RIGHT = StairsShape.INNER_RIGHT;
+    private static final StairsShape SHAPE_OUTER_LEFT = StairsShape.OUTER_LEFT;
+    private static final StairsShape SHAPE_OUTER_RIGHT = StairsShape.OUTER_RIGHT;
 
     // CW (rotateY) over the STAIR_FACING_META order {east, west, south, north}:
     // 0(east)→2(south), 2(south)→1(west), 1(west)→3(north), 3(north)→0(east)
@@ -108,7 +113,7 @@ public final class VanillaStateUpdaters {
      * @param facing decoded facing index
      * @param half   decoded half index (0 = bottom, 1 = top)
      */
-    static String computeShape(StateUpdateContext ctx, int facing, int half) {
+    static StairsShape computeShape(StateUpdateContext ctx, int facing, int half) {
         int[] fwd = FRONT_OFFSET[facing];
 
         // Outer corner: high side (along facing)
@@ -309,7 +314,7 @@ public final class VanillaStateUpdaters {
     // property that declares it, so the ordering / vocabulary has a single source of truth.
     private static final MappedMetaProperty<String> DOOR_FACING_DECODE = MappedMetaProperty.of(
             "door_facing_meta", VanillaStateDefinitions.DOOR_FACING.getValues(), 3, 0, false);
-    private static final MappedMetaProperty<String> DOOR_HINGE_DECODE = MappedMetaProperty.of(
+    private static final MappedMetaProperty<DoorHingeSide> DOOR_HINGE_DECODE = MappedMetaProperty.of(
             "door_hinge_meta", VanillaStateDefinitions.DOOR_HINGE.getValues(), 1, 0, false);
     private static final MappedMetaProperty<String> DOOR_OPEN_DECODE = MappedMetaProperty.of(
             "door_open_meta", VanillaStateDefinitions.OPEN.getValues(), 4, 2, false);
@@ -389,7 +394,7 @@ public final class VanillaStateUpdaters {
 
     /** Reads the lower/upper half from the base state (meta bit 3). */
     private static boolean isUpperHalf(BlockState state) {
-        return "upper".equals(state.getValue(VanillaStateDefinitions.HALF_LOWER_UPPER_B3));
+        return state.getValue(VanillaStateDefinitions.HALF_LOWER_UPPER_B3) == DoubleBlockHalf.UPPER;
     }
 
     // ==================== Grass block snow cover ====================

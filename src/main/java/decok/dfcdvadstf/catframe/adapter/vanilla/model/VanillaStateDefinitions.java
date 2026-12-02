@@ -7,11 +7,17 @@ import decok.dfcdvadstf.catframe.model.Models;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.model.state.property.BooleanFlagProperty;
 import decok.dfcdvadstf.catframe.model.state.property.EnumMetaProperty;
+import decok.dfcdvadstf.catframe.model.state.property.EnumProperty;
 import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
 import decok.dfcdvadstf.catframe.model.state.property.Property;
 import decok.dfcdvadstf.catframe.model.state.property.StateDefinitions;
 import decok.dfcdvadstf.catframe.model.state.property.TableMetaProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.ComparatorMode;
+import decok.dfcdvadstf.catframe.world.level.block.state.DoubleBlockHalf;
+import decok.dfcdvadstf.catframe.world.level.block.state.DoorHingeSide;
 import decok.dfcdvadstf.catframe.world.level.block.state.Half;
+import decok.dfcdvadstf.catframe.world.level.block.state.SlabType;
+import decok.dfcdvadstf.catframe.world.level.block.state.StairsShape;
 import decok.dfcdvadstf.catframe.world.level.block.state.TorchFacing;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockRotatedPillar;
@@ -34,9 +40,10 @@ import java.util.Arrays;
  * old lambdas; variant matching uniformly goes through {@code RenderDispatcher.buildVariantKey} (alphabetical +
  * {@code toString()}),
  * so the final variant key is byte-identical to the old path. String-valued properties use
- * {@link StateDefinitions#stringProp}; enum-valued properties use {@link EnumMetaProperty} and
- * {@link decok.dfcdvadstf.catframe.core.StringRepresentable} so their serialized names align exactly
- * with the variant key values in the blockstate JSON.
+ * {@link StateDefinitions#stringProp}; dedicated state vocabularies use their enum types and
+ * {@link EnumProperty} / {@link EnumMetaProperty}, with
+ * {@link decok.dfcdvadstf.catframe.core.StringRepresentable} keeping serialized names aligned with
+ * the variant key values in the blockstate JSON.
  *
  * <h3>World-computed properties</h3>
  * Stair {@code shape}, pane {@code north/east/south/west}, door cross-half fields and the other
@@ -92,10 +99,9 @@ public final class VanillaStateDefinitions {
         public static final Property<String> DOUBLE_PLANT_VARIANT = StateDefinitions.stringProp("variant", "sunflower",
                         "lilac",
                         "double_grass", "double_fern", "rose_bush", "peony");
-        // Vanilla double_plant half uses lower/upper — NOT the slab's bottom/top
-        // vocabulary
-        // Vanilla double_plant's half is lower/upper - not the slab's bottom/top vocabulary, so SLAB_HALF cannot be reused
-        public static final Property<String> PLANT_HALF = StateDefinitions.stringProp("half", "lower", "upper");
+        // Double plants use lower/upper, distinct from slab bottom/top.
+        public static final Property<DoubleBlockHalf> PLANT_HALF = EnumProperty.create("half",
+                        DoubleBlockHalf.class, DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER);
 
         // Stone slab
         public static final Property<String> SLAB_VARIANT = StateDefinitions.stringProp("variant", "stone",
@@ -123,8 +129,9 @@ public final class VanillaStateDefinitions {
         // Stairs
         public static final Property<String> STAIR_FACING = StateDefinitions.stringProp("facing", "east", "west",
                         "south", "north");
-        public static final Property<String> STAIR_SHAPE = StateDefinitions.stringProp("shape", "straight",
-                        "inner_left", "inner_right", "outer_left", "outer_right");
+        public static final Property<StairsShape> STAIR_SHAPE = EnumProperty.create("shape", StairsShape.class,
+                        StairsShape.STRAIGHT, StairsShape.INNER_LEFT, StairsShape.INNER_RIGHT,
+                        StairsShape.OUTER_LEFT, StairsShape.OUTER_RIGHT);
 
         // Pane connections
         public static final Property<String> PANE_NORTH = StateDefinitions.stringProp("north", "false", "true");
@@ -148,8 +155,10 @@ public final class VanillaStateDefinitions {
         // Doors (iron + wooden): the facing values align with the DOOR updater's 1.8 mapping table (east/south/west/north)
         public static final Property<String> DOOR_FACING = StateDefinitions.stringProp("facing", "east", "south",
                         "west", "north");
-        public static final Property<String> DOOR_HALF = StateDefinitions.stringProp("half", "lower", "upper");
-        public static final Property<String> DOOR_HINGE = StateDefinitions.stringProp("hinge", "left", "right");
+        public static final Property<DoubleBlockHalf> DOOR_HALF = EnumProperty.create("half",
+                        DoubleBlockHalf.class, DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER);
+        public static final Property<DoorHingeSide> DOOR_HINGE = EnumProperty.create("hinge", DoorHingeSide.class,
+                        DoorHingeSide.LEFT, DoorHingeSide.RIGHT);
 
         // Cauldron water level
         public static final Property<String> LEVEL = StateDefinitions.stringProp("level", "0", "1", "2", "3");
@@ -173,8 +182,8 @@ public final class VanillaStateDefinitions {
         public static final Property<String> DIODE_FACING = StateDefinitions.stringProp("facing", "north", "east",
                         "south", "west");
         public static final Property<String> DELAY = StateDefinitions.stringProp("delay", "1", "2", "3", "4");
-        public static final Property<String> COMPARATOR_MODE = StateDefinitions.stringProp("mode", "compare",
-                        "subtract");
+        public static final Property<ComparatorMode> COMPARATOR_MODE = EnumProperty.create("mode", ComparatorMode.class,
+                        ComparatorMode.COMPARE, ComparatorMode.SUBTRACT);
 
         // Piston facing (down/up/north/south/west/east - EnumFacing order) plus the extended/sticky flags
         // BlockPistonBase meta[0:2]=facing, bit3=extended; BlockPistonExtension has the same layout but
@@ -240,12 +249,15 @@ public final class VanillaStateDefinitions {
                         "acacia", "dark_oak");
 
         // Slab/stairs half bit fields: half lives on bit 3 for most blocks, bit 2 for stairs.
-        // Metadata encodes 0=bottom, 1=top, so the property domain keeps that order.
+        // Metadata encodes 0=bottom, 1=top for slabs/stairs and 0=lower, 1=upper for double blocks.
+        public static final EnumMetaProperty<SlabType> SLAB_HALF_B3 = EnumMetaProperty.create("half",
+                        SlabType.class, Arrays.asList(SlabType.BOTTOM, SlabType.TOP), 8, 3, false);
         public static final EnumMetaProperty<Half> HALF_BOTTOM_TOP_B3 = EnumMetaProperty.create("half",
                         Half.class, Arrays.asList(Half.BOTTOM, Half.TOP), 8, 3, false);
         public static final EnumMetaProperty<Half> HALF_BOTTOM_TOP_B2 = EnumMetaProperty.create("half",
                         Half.class, Arrays.asList(Half.BOTTOM, Half.TOP), 4, 2, false);
-        public static final MappedMetaProperty<String> HALF_LOWER_UPPER_B3 = smeta("half", 8, 3, false, "lower", "upper");
+        public static final EnumMetaProperty<DoubleBlockHalf> HALF_LOWER_UPPER_B3 = EnumMetaProperty.create("half",
+                        DoubleBlockHalf.class, Arrays.asList(DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER), 8, 3, false);
 
         // Stairs / trapdoor facing (linear meta & 3, block-specific value order).
         public static final MappedMetaProperty<String> STAIR_FACING_META = smeta("facing", 3, 0, false,
@@ -357,8 +369,8 @@ public final class VanillaStateDefinitions {
 
         // Comparator mode / powered bit fields. The lit comparator always reports powered=true, so its
         // powered property is a constant one-value field (mask 0 -> raw 0 regardless of meta).
-        public static final MappedMetaProperty<String> COMPARATOR_MODE_META = smeta("mode", 4, 2, false,
-                        "compare", "subtract");
+        public static final EnumMetaProperty<ComparatorMode> COMPARATOR_MODE_META = EnumMetaProperty.create("mode",
+                        ComparatorMode.class, Arrays.asList(ComparatorMode.COMPARE, ComparatorMode.SUBTRACT), 4, 2, false);
         public static final MappedMetaProperty<String> COMPARATOR_POWERED_LIT = smeta("powered", 0, 0, false, "true");
         public static final MappedMetaProperty<String> COMPARATOR_POWERED_B3 = smeta("powered", 8, 3, false,
                         "false", "true");
@@ -442,7 +454,7 @@ public final class VanillaStateDefinitions {
 
                 // BlockSlab: half is encoded in meta bit3 (0=bottom,1=top), with the low 3 bits reserved for subclass variants.
                 BlockStateDefinition<Class<?>> slabDef = new BlockStateDefinition.Builder<Class<?>>(BlockSlab.class)
-                                .add(HALF_BOTTOM_TOP_B3)
+                                .add(SLAB_HALF_B3)
                                 .create();
                 Models.registerBase(BlockSlab.class).states(slabDef).register();
         }
@@ -521,7 +533,7 @@ public final class VanillaStateDefinitions {
         private static void registerSlabAndAnvil() {
                 // stone_slab: half=(meta&8)==0?bottom:top, variant=SLAB_TYPES[meta&7]
                 BlockStateDefinition<Block> slabDef = new BlockStateDefinition.Builder<Block>(Blocks.stone_slab)
-                                .add(HALF_BOTTOM_TOP_B3, SLAB_VARIANT_META)
+                                .add(SLAB_HALF_B3, SLAB_VARIANT_META)
                                 .create();
                 Models.register(Blocks.stone_slab).states(slabDef).register();
 
@@ -732,7 +744,7 @@ public final class VanillaStateDefinitions {
                 // wooden_slab: variant[meta&7→clamp 5] + half[(meta&8)==0?bottom:top]
                 // BlockWoodSlab supports 6 plank kinds (oak/spruce/birch/jungle/acacia/big_oak)
                 BlockStateDefinition<Block> def = new BlockStateDefinition.Builder<Block>(Blocks.wooden_slab)
-                                .add(WOOD_SLAB_VARIANT_META, HALF_BOTTOM_TOP_B3)
+                                .add(WOOD_SLAB_VARIANT_META, SLAB_HALF_B3)
                                 .create();
                 Models.register(Blocks.wooden_slab).states(def).register();
         }

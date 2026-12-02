@@ -1,6 +1,7 @@
 package decok.dfcdvadstf.catframe.adapter.vanilla.model;
 
 import decok.dfcdvadstf.catframe.model.state.StateUpdateContext;
+import decok.dfcdvadstf.catframe.world.level.block.state.StairsShape;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockStairs;
 import net.minecraft.block.material.Material;
@@ -117,7 +118,7 @@ public class StairsCornerShapeTest {
         return m;
     }
 
-    private static String shape(Map<Long, Integer> world, int facing, boolean top) {
+    private static StairsShape shape(Map<Long, Integer> world, int facing, boolean top) {
         return VanillaStateUpdaters.computeShape(
                 new StateUpdateContext(stairWorld(world), 0, 0, 0, 0, null), facing, top ? 1 : 0);
     }
@@ -125,20 +126,20 @@ public class StairsCornerShapeTest {
     @Test
     public void highSideCwStairIsOuterRight() {
         // Self east, front cell (+X) is a south stair: south == CW(east) → outer_right
-        assertEquals("outer_right", shape(cells(1, 0, 0, SOUTH), EAST, false));
+        assertEquals(StairsShape.OUTER_RIGHT, shape(cells(1, 0, 0, SOUTH), EAST, false));
     }
 
     @Test
     public void highSideCcwStairIsOuterLeft() {
         // Self east, front cell is a north stair (CCW side) → outer_left
-        assertEquals("outer_left", shape(cells(1, 0, 0, NORTH), EAST, false));
+        assertEquals(StairsShape.OUTER_LEFT, shape(cells(1, 0, 0, NORTH), EAST, false));
     }
 
     @Test
     public void sameAxisFrontStairIsStraight() {
         // Regression: old parity check treated east×west (opposite, SAME axis) as perpendicular
         // and produced a false corner. Must be straight.
-        assertEquals("straight", shape(cells(1, 0, 0, WEST), EAST, false));
+        assertEquals(StairsShape.STRAIGHT, shape(cells(1, 0, 0, WEST), EAST, false));
     }
 
     @Test
@@ -146,28 +147,28 @@ public class StairsCornerShapeTest {
         // Regression: self south (code 2) with an east (code 0) stair in front — both codes
         // are even, so the old parity check called them parallel and missed the corner.
         // Front of a south-rising stair is the +Z cell; east != CW(south)=west → outer_left.
-        assertEquals("outer_left", shape(cells(0, 0, 1, EAST), SOUTH, false));
+        assertEquals(StairsShape.OUTER_LEFT, shape(cells(0, 0, 1, EAST), SOUTH, false));
     }
 
     @Test
     public void lowSideStairIsInnerCorner() {
         // Self east, low cell (-X) is a south stair: axis differs, side cell (z+1) empty → inner_right
-        assertEquals("inner_right", shape(cells(-1, 0, 0, SOUTH), EAST, false));
+        assertEquals(StairsShape.INNER_RIGHT, shape(cells(-1, 0, 0, SOUTH), EAST, false));
         // …and a north one is inner_left
-        assertEquals("inner_left", shape(cells(-1, 0, 0, NORTH), EAST, false));
+        assertEquals(StairsShape.INNER_LEFT, shape(cells(-1, 0, 0, NORTH), EAST, false));
     }
 
     @Test
     public void sameFacingSideCellBlocksTheCorner() {
         // Inner corner suppressed when the side cell holds a stair with the same facing+half
         // (vanilla func_150146_f blocker check)
-        assertEquals("straight", shape(cells(-1, 0, 0, SOUTH, 0, 0, 1, EAST), EAST, false));
+        assertEquals(StairsShape.STRAIGHT, shape(cells(-1, 0, 0, SOUTH, 0, 0, 1, EAST), EAST, false));
     }
 
     @Test
     public void halfMismatchNeighbourIsIgnored() {
         // Front stair with the other top bit is not a corner partner at all
-        assertEquals("straight", shape(cells(1, 0, 0, SOUTH | 4), EAST, false));
+        assertEquals(StairsShape.STRAIGHT, shape(cells(1, 0, 0, SOUTH | 4), EAST, false));
     }
 
     @Test

@@ -23,7 +23,7 @@ import java.util.List;
  *
  * @param <V> the value type
  */
-public final class MappedMetaProperty<V extends Comparable<V>> extends MetaBlockProperty<V> {
+public class MappedMetaProperty<V extends Comparable<V>> extends MetaBlockProperty<V> {
 
     private final int mask;
     private final int shift;

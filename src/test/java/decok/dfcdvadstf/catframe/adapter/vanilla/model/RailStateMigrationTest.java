@@ -94,7 +94,7 @@ public class RailStateMigrationTest {
         BlockStateDefinition<String> powered = new BlockStateDefinition.Builder<String>("powered_rail")
                 .add(VanillaStateDefinitions.RAIL_POWERED_B3, VanillaStateDefinitions.POWERED_RAIL_SHAPE_META)
                 .create();
-        Set<String> poweredKeys = variantKeys("powered_rail.json");
+        Set<String> poweredKeys = variantKeys("golden_rail.json");
         for (int meta = 0; meta < 16; meta++) {
             String key = powered.getStateFromMeta(meta).toVariantKey();
             assertTrue(poweredKeys.contains(key));
@@ -105,7 +105,7 @@ public class RailStateMigrationTest {
 
     @Test
     public void poweredBitSelectsOnModelsForAllPoweredRails() throws IOException {
-        for (String fileName : new String[] { "powered_rail.json", "detector_rail.json", "activator_rail.json" }) {
+        for (String fileName : new String[] { "golden_rail.json", "detector_rail.json", "activator_rail.json" }) {
             JsonObject variants = variants(fileName);
             for (Map.Entry<String, JsonElement> entry : variants.entrySet()) {
                 boolean powered = entry.getKey().contains("powered=true");
@@ -129,7 +129,7 @@ public class RailStateMigrationTest {
                 poweredExpected.add("powered=" + powered + ",shape=" + shape.getSerializedName());
             }
         }
-        assertEquals(poweredExpected, variantKeys("powered_rail.json"));
+        assertEquals(poweredExpected, variantKeys("golden_rail.json"));
         assertEquals(poweredExpected, variantKeys("detector_rail.json"));
         assertEquals(poweredExpected, variantKeys("activator_rail.json"));
     }

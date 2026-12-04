@@ -24,7 +24,7 @@ import java.util.List;
  *
  * @param <T> the enum value type
  */
-public final class EnumMetaProperty<T extends Enum<T> & StringRepresentable> extends MetaBlockProperty<T> {
+public class EnumMetaProperty<T extends Enum<T> & StringRepresentable> extends MetaBlockProperty<T> {
 
     private final int mask;
     private final int shift;

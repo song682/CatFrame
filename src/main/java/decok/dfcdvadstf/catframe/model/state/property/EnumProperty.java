@@ -25,7 +25,7 @@ import java.util.List;
  *
  * @param <T> the enum type
  */
-public final class EnumProperty<T extends Enum<T>> extends Property<T> {
+public class EnumProperty<T extends Enum<T>> extends Property<T> {
 
     private final int[] ordinalToIndex;
 

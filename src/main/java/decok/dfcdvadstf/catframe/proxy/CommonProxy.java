@@ -14,6 +14,7 @@ import decok.dfcdvadstf.catframe.adapter.vanilla.model.RenderItemInFrameHandler;
 import decok.dfcdvadstf.catframe.adapter.vanilla.model.TexturesStitch;
 import decok.dfcdvadstf.catframe.core.RegisteredComponents;
 import decok.dfcdvadstf.catframe.datapack.DataPackSync;
+import decok.dfcdvadstf.catframe.model.state.BlockPlacementResolvers;
 import decok.dfcdvadstf.catframe.network.OverlayNetwork;
 import decok.dfcdvadstf.catframe.tags.TagManager;
 import net.minecraftforge.common.MinecraftForge;
@@ -33,6 +34,10 @@ public class CommonProxy {
 
         // Datapack functions (D5): #minecraft:tick hook on the server tick.
         decok.dfcdvadstf.catframe.datapack.mcfunction.FunctionManager.register();
+
+        // Common-side vanilla placement definitions must exist on both logical sides before
+        // any ItemBlock can be placed (dedicated servers included).
+        BlockPlacementResolvers.registerVanilla();
 
         // Scan CatFrame's own jar/directory for JSON lang files and inject them
         LanguageRegister.load();

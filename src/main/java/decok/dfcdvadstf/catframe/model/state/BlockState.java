@@ -1,6 +1,10 @@
 package decok.dfcdvadstf.catframe.model.state;
 
 import decok.dfcdvadstf.catframe.model.state.property.Property;
+import net.minecraft.block.Block;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -84,6 +88,79 @@ public final class BlockState {
      */
     public BlockStateDefinition<?> getDefinition() {
         return definition;
+    }
+
+    // ==================== World / ItemStack write-back ====================
+
+    /**
+     * Writes this state into the world, aligned with GTNHLib/OKCore's {@code state.place(...)}.
+     *
+     * <p>The state is encoded to metadata through the definition's resident reverse table
+     * ({@link BlockStateDefinition#getMetaFromState}) — no property-level encoding is re-run here.
+     * When the owner is a {@link Block} and the world holds a different block at the position, the
+     * block is placed ({@link World#setBlock}); otherwise only the metadata is written
+     * ({@link World#setBlockMetadataWithNotify}). Calls on an unencodable state (dynamic property
+     * off its first value, foreign definition, unreachable combination) leave the world untouched
+     * and return {@code false}.
+     *
+     * @param world the target world
+     * @param x     block X coordinate
+     * @param y     block Y coordinate
+     * @param z     block Z coordinate
+     * @param flags the {@link World#setBlock} flags (3 = notify neighbours + sync to clients)
+     * @return {@code true} when the world was modified
+     */
+    public boolean place(World world, int x, int y, int z, int flags) {
+        int meta = definition.getMetaFromState(this);
+        if (meta < 0) return false;
+        Object owner = definition.getOwner();
+        if (owner instanceof Block) {
+            Block block = (Block) owner;
+            if (world.getBlock(x, y, z) != block) {
+                return world.setBlock(x, y, z, block, meta, flags);
+            }
+        }
+        return world.setBlockMetadataWithNotify(x, y, z, meta, flags);
+    }
+
+    /**
+     * Convenience overload of {@link #place(World, int, int, int, int)} using flags 3
+     * (notify neighbours + sync to clients).
+     *
+     * @param world the target world
+     * @param x     block X coordinate
+     * @param y     block Y coordinate
+     * @param z     block Z coordinate
+     * @return {@code true} when the world was modified
+     */
+    public boolean place(World world, int x, int y, int z) {
+        return place(world, x, y, z, 3);
+    }
+
+    /**
+     * Writes this state into a block-item stack's damage value, the item-side counterpart of
+     * {@link #place(World, int, int, int, int)}.
+     *
+     * <p>The encoded metadata passes through {@link Block#damageDropped(int)} — the same transform
+     * vanilla applies when the block drops itself — so a block that overrides {@code damageDropped}
+     * (carpet, wool, slabs…) keeps its own item damage convention. The paired decode is the block's
+     * item class: {@code Item#getMetadata(damage)} feeding {@code Block#onBlockPlaced}. Note that a
+     * plain {@code ItemBlock} inherits {@code Item#getMetadata} which returns 0; only metadata-aware
+     * subclasses ({@code ItemColored}, {@code ItemCloth}, {@code ItemMultiTexture},
+     * {@code ItemBlockWithMetadata}) return the damage as-is, so a state-carrying block needs one of
+     * those (or the equivalent override) for the round trip to close.
+     *
+     * @param stack the target stack
+     * @return {@code true} when the stack was updated; {@code false} when the stack is not an
+     *         {@link ItemBlock} stack or the state is not encodable
+     */
+    public boolean applyToStack(ItemStack stack) {
+        if (stack == null || !(stack.getItem() instanceof ItemBlock)) return false;
+        int meta = definition.getMetaFromState(this);
+        if (meta < 0) return false;
+        Block block = ((ItemBlock) stack.getItem()).field_150939_a;
+        stack.setItemDamage(block.damageDropped(meta));
+        return true;
     }
 
     // ==================== Variant key matching ====================

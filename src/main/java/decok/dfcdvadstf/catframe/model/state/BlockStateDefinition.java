@@ -1,5 +1,6 @@
 package decok.dfcdvadstf.catframe.model.state;
 
+import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.state.property.MetaBlockProperty;
 import decok.dfcdvadstf.catframe.model.state.property.Property;
 
@@ -47,6 +48,12 @@ public final class BlockStateDefinition<O> {
     private boolean usesMetaProperties;
     // Resident table: resolvedByMeta[meta] directly yields the CatBlockState for that meta (length 16)
     private BlockState[] resolvedByMeta;
+    // Reverse resident table: state -> smallest meta whose resident decode yields it. Backfilled by
+    // Builder.create() right after resolvedByMeta; identity semantics because BlockState instances
+    // are singletons and equals/hashCode are identity-based. A state missing from this map cannot be
+    // expressed as metadata: no meta decodes to it (a dynamic property off its first value, or a
+    // cartesian combination outside the 0..15 reach).
+    private IdentityHashMap<BlockState, Integer> metaByState;
     // Property name → property handle (backfilled by Builder.create(); name uniqueness is enforced
     // by Builder.add). Lets typed value writers resolve a property by the same name the string-domain
     // props use, without assuming constant identity across inherited/merged definitions.
@@ -301,6 +308,44 @@ public final class BlockStateDefinition<O> {
         return computeStateFromMeta(meta);
     }
 
+    /**
+     * Encodes a state of this definition back into block metadata: the smallest meta whose
+     * resident decode ({@link #getStateFromMeta(int)}) yields that exact state instance.
+     * <p>The resident reverse table is the single encoding source of truth, so an encode/decode
+     * round trip is exact for every encodable state regardless of which decode path the definition
+     * uses ({@code metaCodec}, per-property byte mapping or the cartesian-product default). When
+     * several metas decode to the same state (clamping, wrapping and table fallbacks all collapse
+     * values) the smallest one is returned — the same first-wins rule the resident table is built
+     * with.
+     * <p><b>Physical limit:</b> 1.7.10 metadata is a 4-bit nibble (16 values), and dynamic
+     * properties never occupy meta bits ({@link #computeStateFromMeta(int)} always decodes them at
+     * their first value). A state with a dynamic property off that value, a state that belongs to
+     * another definition, or a cartesian combination unreachable within 0..15 therefore has no
+     * metadata form; such states return {@code -1} and must be resolved at render time by an
+     * {@link StateUpdater} instead.
+     *
+     * @param state the state to encode
+     * @return the metadata in {@code 0..15}, or {@code -1} when the state is not encodable
+     */
+    public int getMetaFromState(BlockState state) {
+        if (state == null || state.definition != (BlockStateDefinition<?>) this || metaByState == null) {
+            return -1;
+        }
+        Integer meta = metaByState.get(state);
+        return meta != null ? meta.intValue() : -1;
+    }
+
+    /**
+     * Whether {@link #getMetaFromState(BlockState)} can express the given state as metadata.
+     *
+     * @param state the state to test
+     * @return {@code true} when the state has a metadata form
+     * @see #getMetaFromState(BlockState)
+     */
+    public boolean canEncode(BlockState state) {
+        return getMetaFromState(state) >= 0;
+    }
+
     private BlockState computeStateFromMeta(int meta) {
         Comparable<?>[] staticValues;
         if (metaCodec != null) {
@@ -340,6 +385,54 @@ public final class BlockStateDefinition<O> {
             result[i] = ((MetaBlockProperty<?>) statics[i]).decode(meta);
         }
         return result;
+    }
+
+    /**
+     * Per-property meta encoding: accumulates the bit field written by each static
+     * {@link MetaBlockProperty} in declaration order, threading the partially written meta through
+     * {@link MetaBlockProperty#getMeta(Comparable, int)} so every property preserves the bits of the
+     * ones before it. Only used to cross-check the resident reverse table, never for the actual
+     * world/item write.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private int encodePerProperty(BlockState state) {
+        int meta = 0;
+        for (Property<?> prop : staticProperties) {
+            Comparable value = state.values[propertyIndex.get(prop)];
+            meta = ((MetaBlockProperty) prop).getMeta(value, meta);
+        }
+        return meta;
+    }
+
+    /**
+     * Consistency check between the two encoding paths: the resident reverse table (the single
+     * source of truth used for writes) and the per-property {@link MetaBlockProperty#getMeta}
+     * accumulation. Mismatches are reported at warn level and never change the table, so a
+     * property whose encoder disagrees with its decoder cannot corrupt world writes.
+     * <p>Skipped for definitions on the {@code metaCodec} / {@code defaultDecode} paths: those have
+     * no per-property encoder to compare against.
+     */
+    private void verifyPerPropertyEncoding() {
+        if (!usesMetaProperties || metaByState == null) return;
+        int mismatches = 0;
+        String firstDetail = null;
+        for (Map.Entry<BlockState, Integer> entry : metaByState.entrySet()) {
+            int tableMeta = entry.getValue().intValue();
+            int encoded = encodePerProperty(entry.getKey());
+            if (encoded == tableMeta) continue;
+            mismatches++;
+            if (firstDetail == null) {
+                firstDetail = entry.getKey().toVariantKey()
+                        + " (resident meta=" + tableMeta + ", per-property meta=" + encoded + ")";
+            }
+        }
+        if (mismatches > 0) {
+            CatFrame.logger.warn(
+                    "[BlockStateDefinition] {} state(s) of owner {} encode differently through the "
+                            + "MetaBlockProperty#getMeta chain than through the resident reverse table; the table wins. "
+                            + "First mismatch: {}",
+                    Integer.valueOf(mismatches), String.valueOf(owner), firstDetail);
+        }
     }
 
     /**
@@ -603,6 +696,18 @@ public final class BlockStateDefinition<O> {
             for (int meta = 0; meta < 16; meta++) {
                 definition.resolvedByMeta[meta] = definition.computeStateFromMeta(meta);
             }
+
+            // Backfill the reverse resident table: metas are offered in ascending order, so a state
+            // reachable from several metas keeps the smallest one (first-wins, like the putIfAbsent
+            // registration order of 26.x BlockStateData).
+            definition.metaByState = new IdentityHashMap<>(Math.max(16, states.length * 2));
+            for (int meta = 0; meta < 16; meta++) {
+                BlockState state = definition.resolvedByMeta[meta];
+                if (state != null && !definition.metaByState.containsKey(state)) {
+                    definition.metaByState.put(state, Integer.valueOf(meta));
+                }
+            }
+            definition.verifyPerPropertyEncoding();
 
             return definition;
         }

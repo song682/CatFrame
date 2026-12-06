@@ -17,6 +17,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
 
 import java.util.Collections;
 import java.util.Map;
@@ -165,6 +166,31 @@ public class ModernBlock extends Block implements IBlockStateProvider {
     @Override
     public int getRenderType() {
         return modernRenderType;
+    }
+
+    /**
+     * Placement hook: lets {@link #getStateForPlacement} decide the metadata written by the
+     * vanilla placement path.
+     * <p>
+     * The returned state is encoded through the resident reverse table
+     * ({@link BlockStateDefinition#getMetaFromState}). When the hook abstains ({@code null}), the
+     * typed definition is missing, or the state is not encodable, the incoming {@code meta} is
+     * returned untouched and placement behaves exactly as vanilla.
+     * <p>
+     * {@code onBlockPlaced} receives no entity, so the placer passed to the hook is always
+     * {@code null}.
+     *
+     * @return the metadata to place the block with
+     */
+    @Override
+    public int onBlockPlaced(World world, int x, int y, int z, int side,
+                             float hitX, float hitY, float hitZ, int meta) {
+        BlockState placement = getStateForPlacement(world, x, y, z, side, hitX, hitY, hitZ, meta, null);
+        if (placement == null) return meta;
+        BlockStateDefinition<?> definition = getStateDefinition();
+        if (definition == null) return meta;
+        int encoded = definition.getMetaFromState(placement);
+        return encoded >= 0 ? encoded : meta;
     }
 
     /**

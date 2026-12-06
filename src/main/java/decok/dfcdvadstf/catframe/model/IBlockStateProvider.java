@@ -2,8 +2,11 @@ package decok.dfcdvadstf.catframe.model;
 
 import decok.dfcdvadstf.catframe.model.state.BlockState;
 import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.world.IBlockAccess;
+import net.minecraft.world.World;
 
+import javax.annotation.Nullable;
 import java.util.Map;
 
 /**
@@ -76,6 +79,35 @@ public interface IBlockStateProvider {
      * @return a CatBlockState for this position, or null
      */
     default BlockState getBlockState(IBlockAccess world, int x, int y, int z, int metadata) {
+        return null;
+    }
+
+    /**
+     * Optional placement hook, aligned with 26.x {@code BlockBehaviour#getStateForPlacement}. The
+     * returned state is encoded back into metadata and used as the placed block's metadata, so the
+     * vanilla placement path ({@code ItemBlock.getMetadata(damage)} &rarr; {@code onBlockPlaced}
+     * &rarr; {@code placeBlockAt}) keeps working unchanged.
+     * <p>
+     * Default returns {@code null} (no intervention: the metadata derived from the stack is used
+     * as-is).
+     *
+     * @param world  the world the block is being placed into
+     * @param x      block X coordinate
+     * @param y      block Y coordinate
+     * @param z      block Z coordinate
+     * @param side   the face the block is placed against (0-5)
+     * @param hitX   hit position on the X axis inside the block (0-1)
+     * @param hitY   hit position on the Y axis inside the block (0-1)
+     * @param hitZ   hit position on the Z axis inside the block (0-1)
+     * @param meta   the metadata derived from the ItemStack damage
+     * @param placer the placing entity, or {@code null} when unavailable (the {@code onBlockPlaced}
+     *               hook carries no entity)
+     * @return the state to place, or {@code null} to keep {@code meta}
+     */
+    @Nullable
+    default BlockState getStateForPlacement(World world, int x, int y, int z, int side,
+                                            float hitX, float hitY, float hitZ,
+                                            int meta, @Nullable EntityLivingBase placer) {
         return null;
     }
 }

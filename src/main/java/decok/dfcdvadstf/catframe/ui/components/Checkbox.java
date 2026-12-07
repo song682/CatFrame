@@ -3,7 +3,6 @@ package decok.dfcdvadstf.catframe.ui.components;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.util.ResourceLocation;
@@ -80,7 +79,7 @@ public class Checkbox extends AbstractButton {
 
         // 16x16 standalone texture drawn 1:1 — drawStatic enforces integer-multiple
         // upscaling.
-        TextureStretching.drawStatic(texture, x, y, BOX_SIZE, BOX_SIZE, BOX_SIZE, BOX_SIZE, this.alpha);
+        graphics.drawStatic(texture, x, y, BOX_SIZE, BOX_SIZE, BOX_SIZE, BOX_SIZE, this.alpha);
 
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
         String label = getMessage() != null ? getMessage().getString() : "";

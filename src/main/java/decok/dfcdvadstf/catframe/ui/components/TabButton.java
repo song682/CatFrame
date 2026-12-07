@@ -1,13 +1,12 @@
 package decok.dfcdvadstf.catframe.ui.components;
 
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
-import decok.dfcdvadstf.catframe.ui.ContentPanelRenderer;
 import decok.dfcdvadstf.catframe.ui.GuiDrawing;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
 import decok.dfcdvadstf.catframe.ui.components.tab.Tab;
 import decok.dfcdvadstf.catframe.ui.components.tab.TabManager;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
+import decok.dfcdvadstf.catframe.ui.screens.Screen;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -62,14 +61,14 @@ public class TabButton extends AbstractWidget.WithInactiveMessage {
      */
     @Override
     protected void renderWidget(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
-        TextureStretching.drawAutoNinePatch(
+        graphics.drawAutoNinePatch(
                 SPRITES.get(this.isSelected(), this.isHovered() || this.isFocused()),
                 this.getX(), this.getY(), this.getWidth(), this.getHeight(),
                 TEX_DEFAULT_W, TEX_DEFAULT_H, TEX_DEFAULT_EDGE);
 
         int underlineColor = this.active ? -1 : -6250336;
         if (this.isSelected()) {
-            this.renderMenuBackground();
+            this.renderMenuBackground(graphics);
             this.renderFocusUnderline(underlineColor);
         }
 
@@ -80,8 +79,8 @@ public class TabButton extends AbstractWidget.WithInactiveMessage {
      * Inner fill of the selected tab ({@code x+2, y+2, x+w-2, y+h}) — covers the
      * separator, mirroring the high-version {@code Screen.MENU_BACKGROUND}.
      */
-    private void renderMenuBackground() {
-        ContentPanelRenderer.drawPanelBackground(this.getX() + 2, this.getY() + 2,
+    private void renderMenuBackground(GuiGraphicsExtractor graphics) {
+        Screen.extractMenuBackground(graphics, this.getX() + 2, this.getY() + 2,
                 this.getWidth() - 4, this.getHeight() - 2);
     }
 

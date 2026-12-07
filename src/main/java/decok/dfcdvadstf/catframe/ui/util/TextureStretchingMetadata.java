@@ -2,6 +2,7 @@ package decok.dfcdvadstf.catframe.ui.util;
 
 import com.google.gson.JsonObject;
 import decok.dfcdvadstf.catframe.exception.WrongMetadataError;
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.IResource;
 import net.minecraft.client.resources.IResourceManager;
@@ -62,7 +63,7 @@ public final class TextureStretchingMetadata implements IMetadataSection {
 
     // ──── Fields ────
 
-    private final TextureStretching.StretchType type;
+    private final GuiGraphicsExtractor.StretchType type;
     private final int defaultWidth;
     private final int defaultHeight;
 
@@ -77,14 +78,14 @@ public final class TextureStretchingMetadata implements IMetadataSection {
     /** Whether the inner (center) region of a nine-patch should be stretched instead of tiled. */
     private final boolean stretchInner;
 
-    private TextureStretchingMetadata(TextureStretching.StretchType type,
+    private TextureStretchingMetadata(GuiGraphicsExtractor.StretchType type,
             int defaultWidth, int defaultHeight,
             int edgeLeft, int edgeTop, int edgeRight, int edgeBottom,
             int tileWidth) {
         this(type, defaultWidth, defaultHeight, edgeLeft, edgeTop, edgeRight, edgeBottom, tileWidth, false);
     }
 
-    private TextureStretchingMetadata(TextureStretching.StretchType type,
+    private TextureStretchingMetadata(GuiGraphicsExtractor.StretchType type,
             int defaultWidth, int defaultHeight,
             int edgeLeft, int edgeTop, int edgeRight, int edgeBottom,
             int tileWidth, boolean stretchInner) {
@@ -101,7 +102,7 @@ public final class TextureStretchingMetadata implements IMetadataSection {
 
     // ──── Getters ────
 
-    public TextureStretching.StretchType getType() {
+    public GuiGraphicsExtractor.StretchType getType() {
         return type;
     }
 
@@ -255,7 +256,7 @@ public final class TextureStretchingMetadata implements IMetadataSection {
             if (eB < 0)
                 throw new WrongMetadataError("bottom", eB);
             return new TextureStretchingMetadata(
-                    TextureStretching.StretchType.NINE_PATCH,
+                    GuiGraphicsExtractor.StretchType.NINE_PATCH,
                     defW, defH, eL, eT, eR, eB, 0, stretchInner);
 
         } else if ("three_patch".equals(typeStr)) {
@@ -277,17 +278,17 @@ public final class TextureStretchingMetadata implements IMetadataSection {
                 throw new WrongMetadataError("right", eR);
             int tw = s.has("tileWidth") ? s.get("tileWidth").getAsInt() : (defW - eL - eR);
             return new TextureStretchingMetadata(
-                    TextureStretching.StretchType.THREE_PATCH,
+                    GuiGraphicsExtractor.StretchType.THREE_PATCH,
                     defW, defH, eL, 0, eR, 0, tw);
 
         } else if ("tile".equals(typeStr)) {
             return new TextureStretchingMetadata(
-                    TextureStretching.StretchType.TILE,
+                    GuiGraphicsExtractor.StretchType.TILE,
                     defW, defH, 0, 0, 0, 0, 0);
         } else if ("static".equals(typeStr)) {
             // Whole-texture stretch — draws the whole texture over the target area.
             return new TextureStretchingMetadata(
-                    TextureStretching.StretchType.STATIC,
+                    GuiGraphicsExtractor.StretchType.STATIC,
                     defW, defH, 0, 0, 0, 0, 0);
         } else {
             throw new WrongMetadataError(typeStr);

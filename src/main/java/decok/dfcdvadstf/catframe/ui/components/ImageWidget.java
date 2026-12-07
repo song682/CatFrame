@@ -1,7 +1,6 @@
 package decok.dfcdvadstf.catframe.ui.components;
 
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.util.ResourceLocation;
 
 /**
@@ -101,7 +100,7 @@ public abstract class ImageWidget extends AbstractWidget {
         protected void renderWidget(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
             if (texture == null)
                 return;
-            TextureStretching.drawStatic(texture, x, y, width, height, texW, texH, alpha);
+            graphics.drawStatic(texture, x, y, width, height, texW, texH, alpha);
         }
 
         @Override
@@ -131,7 +130,7 @@ public abstract class ImageWidget extends AbstractWidget {
         protected void renderWidget(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
             if (sprite == null)
                 return;
-            TextureStretching.drawStatic(sprite, x, y, width, height, width, height, alpha);
+            graphics.drawStatic(sprite, x, y, width, height, width, height, alpha);
         }
 
         @Override

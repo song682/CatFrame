@@ -2,7 +2,6 @@ package decok.dfcdvadstf.catframe.ui.components;
 
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.ResourceLocation;
@@ -105,7 +104,7 @@ public abstract class AbstractTextAreaWidget extends AbstractScrollArea {
 
         // Scrollbar appears only when the content actually overflows.
         if (scrollable()) {
-            renderScrollbar(mouseX, mouseY);
+            renderScrollbar(graphics, mouseX, mouseY);
         }
 
         if (showDecorations) {
@@ -187,7 +186,7 @@ public abstract class AbstractTextAreaWidget extends AbstractScrollArea {
      */
     protected void extractBorder(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
         ResourceLocation tex = (isActive() && isFocused()) ? TEXT_FIELD_HIGHLIGHTED_TEXTURE : TEXT_FIELD_TEXTURE;
-        TextureStretching.drawAutoNinePatch(tex, x, y, width, height,
+        graphics.drawAutoNinePatch(tex, x, y, width, height,
                 TEXT_FIELD_DEFAULT_W, TEXT_FIELD_DEFAULT_H, TEXT_FIELD_BORDER);
     }
 

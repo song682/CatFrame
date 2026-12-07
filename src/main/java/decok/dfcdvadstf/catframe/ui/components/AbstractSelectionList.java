@@ -262,7 +262,7 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
         disableScissor();
 
         renderSeparators();
-        renderScrollbar(mouseX, mouseY);
+        renderScrollbar(graphics, mouseX, mouseY);
     }
 
     /**

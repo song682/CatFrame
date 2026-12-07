@@ -1,7 +1,7 @@
 package decok.dfcdvadstf.catframe.ui.components;
 
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.ResourceLocation;
@@ -187,25 +187,25 @@ public abstract class AbstractScrollArea extends AbstractWidget {
      * border=1.
      * </p>
      */
-    protected void renderScrollbar(int mouseX, int mouseY) {
+    protected void renderScrollbar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         int sbx = scrollBarX();
         int sbw = scrollbarWidth();
         int scrollerH = scrollerHeight();
         int scrollerY = scrollBarY();
 
         // Background track — auto-detect from mcmeta, fallback nine_patch 6x32 border=1
-        TextureStretching.drawAuto(SCROLLER_BACKGROUND_TEXTURE,
+        graphics.drawAuto(SCROLLER_BACKGROUND_TEXTURE,
                 sbx, this.y, sbw, this.height,
-                TextureStretching.StretchType.NINE_PATCH,
+                GuiGraphicsExtractor.StretchType.NINE_PATCH,
                 SCROLLBAR_TEX_W, SCROLLBAR_TEX_H,
                 SCROLLBAR_TEX_BORDER, SCROLLBAR_TEX_BORDER,
                 SCROLLBAR_TEX_BORDER, SCROLLBAR_TEX_BORDER);
 
         if (scrollable()) {
             // Scroller thumb — same mcmeta-driven approach
-            TextureStretching.drawAuto(SCROLLER_TEXTURE,
+            graphics.drawAuto(SCROLLER_TEXTURE,
                     sbx, scrollerY, sbw, scrollerH,
-                    TextureStretching.StretchType.NINE_PATCH,
+                    GuiGraphicsExtractor.StretchType.NINE_PATCH,
                     SCROLLBAR_TEX_W, SCROLLBAR_TEX_H,
                     SCROLLBAR_TEX_BORDER, SCROLLBAR_TEX_BORDER,
                     SCROLLBAR_TEX_BORDER, SCROLLBAR_TEX_BORDER);

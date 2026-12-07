@@ -2,7 +2,6 @@ package decok.dfcdvadstf.catframe.ui.components;
 
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.util.ResourceLocation;
@@ -57,16 +56,14 @@ public abstract class SpriteIconedButton extends Button {
      * </p>
      * <p>
      * Mirrors the modern Minecraft {@code SpriteIconButton#extractSprite}; this
-     * implementation draws the whole texture via
-     * {@link TextureStretching#drawStatic}, so spriteWidth/spriteHeight must be
-     * integer multiples of the texture's original size. The graphics parameter
-     * is kept to align with the modern API shape; current drawing does not rely
-     * on it.
+     * implementation draws the whole texture through the supplied graphics
+     * context via {@link GuiGraphicsExtractor#drawStatic}, so spriteWidth/spriteHeight must be
+     * integer multiples of the texture's original size.
      * </p>
      */
     protected void extractSprite(GuiGraphicsExtractor graphics, int x, int y) {
         ResourceLocation texture = this.sprite.get(this.active, this.isHovered || this.focused);
-        TextureStretching.drawStatic(texture, x, y, this.spriteWidth, this.spriteHeight,
+        graphics.drawStatic(texture, x, y, this.spriteWidth, this.spriteHeight,
                 this.spriteWidth, this.spriteHeight, this.alpha);
     }
 

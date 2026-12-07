@@ -2,7 +2,6 @@ package decok.dfcdvadstf.catframe.ui.components;
 
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.util.ResourceLocation;
 
 import java.util.Objects;
@@ -54,6 +53,6 @@ public class ImageButton extends Button {
         // Draw only the per-state texture — no super call, so the Button
         // background/text are skipped.
         ResourceLocation sprite = this.sprites.get(this.active, this.isHovered || this.focused);
-        TextureStretching.drawStatic(sprite, x, y, width, height, width, height, alpha);
+        graphics.drawStatic(sprite, x, y, width, height, width, height, alpha);
     }
 }

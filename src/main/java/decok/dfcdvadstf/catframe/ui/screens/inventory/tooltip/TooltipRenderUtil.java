@@ -4,7 +4,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.Tags;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import net.minecraft.util.ResourceLocation;
 
 import javax.annotation.Nullable;
@@ -44,13 +44,14 @@ public class TooltipRenderUtil {
     /**
      * Renders the tooltip background (no custom style).
      *
+     * @param graphics graphics context used for texture submission
      * @param x top-left X of the tooltip text area
      * @param y top-left Y of the tooltip text area
      * @param w text area width
      * @param h text area height
      */
-    public static void renderTooltipBackground(int x, int y, int w, int h) {
-        renderTooltipBackground(x, y, w, h, null);
+    public static void renderTooltipBackground(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+        renderTooltipBackground(graphics, x, y, w, h, null);
     }
 
     /**
@@ -59,18 +60,19 @@ public class TooltipRenderUtil {
      * <p>Mirrors 26.1.2 {@code TooltipRenderUtil.extractTooltipBackground()}:
      * background area = text area expanded outward by PADDING + MARGIN.</p>
      * <p>[Render three-domain architecture: phase C] The two nine-patch layers are
-     * merged by {@link TextureStretching#beginBatch()} into a single bind + single
+     * merged by {@link GuiGraphicsExtractor#beginBatch()} into a single bind + single
      * draw (batched submission); when the texture belongs to the {@code catframe:gui}
      * atlas it automatically switches to atlas lookup-table UVs instead
-     * (TextureStretching dispatches internally).</p>
+     * (the graphics context dispatches internally).</p>
      *
-     * @param x     top-left X of the tooltip text area
-     * @param y     top-left Y of the tooltip text area
-     * @param w     text area width
-     * @param h     text area height
-     * @param style custom style ID (may be null; when null the default textures are used)
+     * @param graphics graphics context used for texture submission
+     * @param x       top-left X of the tooltip text area
+     * @param y       top-left Y of the tooltip text area
+     * @param w       text area width
+     * @param h       text area height
+     * @param style   custom style ID (may be null; when null the default textures are used)
      */
-    public static void renderTooltipBackground(int x, int y, int w, int h, @Nullable ResourceLocation style) {
+    public static void renderTooltipBackground(GuiGraphicsExtractor graphics, int x, int y, int w, int h, @Nullable ResourceLocation style) {
         // Mirrors 26.1.2: x0 = x - PADDING - MARGIN, paddedWidth = w + PADDING*2 + MARGIN*2
         int bgX = x - PADDING - MARGIN;
         int bgY = y - PADDING - MARGIN;
@@ -81,12 +83,12 @@ public class TooltipRenderUtil {
         ResourceLocation frameTexture = getFrameTexture(style);
 
         // Batched submission: the two nine-patch layers merge into a single bind + single draw (cross-layer merge when they share an atlas).
-        TextureStretching.beginBatch();
+        graphics.beginBatch();
         // Layer 1: background fill
-        TextureStretching.drawAutoNinePatch(bgTexture, bgX, bgY, bgW, bgH, 100, 100, PADDING + MARGIN);
+        graphics.drawAutoNinePatch(bgTexture, bgX, bgY, bgW, bgH, 100, 100, PADDING + MARGIN);
         // Layer 2: frame
-        TextureStretching.drawAutoNinePatch(frameTexture, bgX, bgY, bgW, bgH, 100, 100, PADDING + MARGIN);
-        TextureStretching.endBatch();
+        graphics.drawAutoNinePatch(frameTexture, bgX, bgY, bgW, bgH, 100, 100, PADDING + MARGIN);
+        graphics.endBatch();
     }
 
     /**

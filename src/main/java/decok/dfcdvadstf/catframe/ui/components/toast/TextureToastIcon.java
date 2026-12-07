@@ -1,7 +1,6 @@
 package decok.dfcdvadstf.catframe.ui.components.toast;
 
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.util.ResourceLocation;
 
 /**
@@ -29,7 +28,7 @@ public final class TextureToastIcon implements ToastIcon {
     }
 
     /**
-     * Draws the whole texture stretched over the slot. {@link TextureStretching} resolves the
+     * Draws the whole texture stretched over the slot. {@link GuiGraphicsExtractor#drawStatic} resolves the
      * atlas UVs itself, so an atlas re-stitch / resource-pack theme swap is picked up on the
      * next frame without touching the Toast.
      */
@@ -38,6 +37,6 @@ public final class TextureToastIcon implements ToastIcon {
         if (size <= 0) {
             return;
         }
-        TextureStretching.drawStatic(texture, x, y, size, size, size, size);
+        graphics.drawStatic(texture, x, y, size, size, size, size);
     }
 }

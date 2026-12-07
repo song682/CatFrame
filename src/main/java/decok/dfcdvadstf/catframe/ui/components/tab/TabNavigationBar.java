@@ -1,6 +1,5 @@
 package decok.dfcdvadstf.catframe.ui.components.tab;
 
-import decok.dfcdvadstf.catframe.ui.ContentPanelRenderer;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.components.TabButton;
 import decok.dfcdvadstf.catframe.ui.components.Tooltip;
@@ -11,6 +10,7 @@ import decok.dfcdvadstf.catframe.ui.components.events.KeyTypedEvent;
 import decok.dfcdvadstf.catframe.ui.layouts.LinearLayout;
 import decok.dfcdvadstf.catframe.ui.navigation.FocusNavigationEvent;
 import decok.dfcdvadstf.catframe.ui.navigation.ScreenRectangle;
+import decok.dfcdvadstf.catframe.ui.screens.Screen;
 import org.lwjgl.input.Keyboard;
 
 import javax.annotation.Nullable;
@@ -147,13 +147,13 @@ public class TabNavigationBar extends AbstractContainerEventHandler {
      */
     @Override
     protected void renderWidget(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
-        ContentPanelRenderer.drawTabHeaderBackground(0, this.layout.getY(), this.width, HEIGHT);
+        Screen.extractTabHeaderBackground(graphics, 0, this.layout.getY(), this.width, HEIGHT);
 
         int separatorY = this.layout.getY() + this.layout.getHeight() - 2;
-        ContentPanelRenderer.drawHeaderSeparator(0, separatorY, this.tabButtons.get(0).getX());
+        Screen.extractHeaderSeparator(graphics, 0, separatorY, this.tabButtons.get(0).getX());
         TabButton lastButton = this.tabButtons.get(this.tabButtons.size() - 1);
         int afterLastTab = lastButton.getX() + lastButton.getWidth();
-        ContentPanelRenderer.drawHeaderSeparator(afterLastTab, separatorY, this.width - afterLastTab);
+        Screen.extractHeaderSeparator(graphics, afterLastTab, separatorY, this.width - afterLastTab);
 
         for (TabButton button : this.tabButtons) {
             button.extractRenderState(graphics, mouseX, mouseY, partialTicks);

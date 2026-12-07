@@ -3,7 +3,6 @@ package decok.dfcdvadstf.catframe.ui.components;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.util.ResourceLocation;
@@ -226,7 +225,7 @@ public class CyclingArea<T> extends AbstractWidget {
 
         // Draw textured background (nine-patch)
         ResourceLocation tex = isHovered && active ? hoverTexture : normalTexture;
-        TextureStretching.drawAutoNinePatch(tex, x, y, width, height,
+        graphics.drawAutoNinePatch(tex, x, y, width, height,
                 BUTTON_DEFAULT_W, BUTTON_DEFAULT_H, BUTTON_BORDER);
 
         // Draw button text

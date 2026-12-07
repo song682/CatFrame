@@ -3,7 +3,6 @@ package decok.dfcdvadstf.catframe.ui.components;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.FontRenderer;
@@ -84,11 +83,11 @@ public abstract class AbstractSilderButton extends AbstractWidget.WithInactiveMe
     @Override
     protected void renderWidget(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         // Track — full widget width
-        TextureStretching.drawAutoNinePatch(this.getSprite(), this.x, this.y, this.width, this.height,
+        graphics.drawAutoNinePatch(this.getSprite(), this.x, this.y, this.width, this.height,
                 SLIDER_DEFAULT_W, SLIDER_DEFAULT_H, SLIDER_EDGE);
         // Handle — positioned by the normalized value
         int handleX = this.x + (int) (this.value * (this.width - HANDLE_WIDTH));
-        TextureStretching.drawAutoNinePatch(this.getHandleSprite(), handleX, this.y, HANDLE_WIDTH, this.height,
+        graphics.drawAutoNinePatch(this.getHandleSprite(), handleX, this.y, HANDLE_WIDTH, this.height,
                 HANDLE_DEFAULT_W, HANDLE_DEFAULT_H, SLIDER_EDGE);
 
         // Scrolling message over contents

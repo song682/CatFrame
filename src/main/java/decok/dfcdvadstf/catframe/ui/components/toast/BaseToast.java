@@ -4,7 +4,6 @@ import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.ui.GuiDrawing;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.components.AbstractWidget;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.item.ItemStack;
@@ -296,7 +295,7 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
      */
     @Override
     protected void renderWidget(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
-        renderBackground();
+        renderBackground(graphics);
         renderIcon(graphics);
 
         renderContent(mc.fontRenderer, lastFullyVisibleForMs);
@@ -323,10 +322,10 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
      * <p>Uses texture-based nine-patch when {@link #backgroundTexture} is set,
      * otherwise falls back to solid colour + border.</p>
      */
-    protected void renderBackground() {
+    protected void renderBackground(GuiGraphicsExtractor graphics) {
         if (backgroundTexture != null) {
             // Auto-load mcmeta, fallback to 4px border at 160x32
-            TextureStretching.drawAutoNinePatch(backgroundTexture, 0, 0, width, height,
+            graphics.drawAutoNinePatch(backgroundTexture, 0, 0, width, height,
                     DEFAULT_WIDTH, SLOT_HEIGHT, 4);
         } else {
             GL11.glDisable(GL11.GL_TEXTURE_2D);

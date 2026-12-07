@@ -1,6 +1,5 @@
 package decok.dfcdvadstf.catframe.ui.layouts;
 
-import decok.dfcdvadstf.catframe.ui.ContentPanelRenderer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -11,7 +10,7 @@ import java.util.function.Consumer;
  * area in the middle and a footer on the bottom.
  * <p>
  * Internally uses three {@link FrameLayout} instances (header / content / footer).
- * By default the layout draws itself using {@link ContentPanelRenderer#drawContentPanel},
+ * By default the layout draws itself using {@link decok.dfcdvadstf.catframe.ui.screens.Screen#extractContentPanel},
  * giving you the tiled background + top/bottom separators out of the box.
  * Call {@link #setDrawPanel(boolean) setDrawPanel(false)} to skip drawing.
  * </p>

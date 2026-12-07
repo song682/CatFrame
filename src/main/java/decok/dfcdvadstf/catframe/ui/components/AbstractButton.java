@@ -4,7 +4,6 @@ import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.ui.GuiDrawing;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
-import decok.dfcdvadstf.catframe.ui.util.TextureStretching;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.Gui;
@@ -93,7 +92,7 @@ public abstract class AbstractButton extends AbstractWidget.WithInactiveMessage 
         if (useVanillaTexture) {
             renderVanillaBackground();
         } else {
-            renderCustomBackground();
+            renderCustomBackground(graphics);
         }
     }
 
@@ -120,7 +119,7 @@ public abstract class AbstractButton extends AbstractWidget.WithInactiveMessage 
     /**
      * Render using CatFrame custom textures with three-patch stretching.
      */
-    private void renderCustomBackground() {
+    private void renderCustomBackground(GuiGraphicsExtractor graphics) {
         ResourceLocation tex;
         if (!active) {
             tex = BUTTON_DISABLED_TEXTURE;
@@ -131,7 +130,7 @@ public abstract class AbstractButton extends AbstractWidget.WithInactiveMessage 
         }
 
         // Auto-load mcmeta, fallback to three_patch with edge=2, 200x20
-        TextureStretching.drawAutoThreePatch(tex, x, y, width, height,
+        graphics.drawAutoThreePatch(tex, x, y, width, height,
                 BUTTON_DEFAULT_W, BUTTON_DEFAULT_H, BUTTON_EDGE);
     }
 

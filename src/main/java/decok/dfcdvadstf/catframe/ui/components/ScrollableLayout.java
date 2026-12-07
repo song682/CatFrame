@@ -212,7 +212,7 @@ public class ScrollableLayout implements Layout {
             }
             disableScissor();
 
-            renderScrollbar(mouseX, mouseY);
+            renderScrollbar(graphics, mouseX, mouseY);
         }
 
         @Override

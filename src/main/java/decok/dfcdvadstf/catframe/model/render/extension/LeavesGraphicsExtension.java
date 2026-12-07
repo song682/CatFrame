@@ -250,7 +250,6 @@ public final class LeavesGraphicsExtension implements IModelRenderExtension {
                 // Block world phase: bind to vanilla atlas; vanilla _opaque sprite is directly usable (eliminates transparent edges).
                 ctx.iconOverride = opaqueIcon;
             }
-            // CatAtlas retired; findSprite contract removed. For item phases there is no CatSprite to rebind,
-            // so we fall back to the normal model texture in vanilla atlas UV space (consistent with flushBatched).
+            // Item phases keep the normal model texture in vanilla atlas UV space (consistent with flushBatched).
     }
 }

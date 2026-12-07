@@ -15,10 +15,8 @@ import java.util.List;
 
 /**
  * CatFrame texture collection manager — vanilla output end and missing-icon
- * fallback (per the final three-domain rendering decision: item/block texture
- * stitching is managed by the vanilla TextureMap, and the in-house CatAtlas
- * blocks/items stitching chain is retired — see
- * "渲染三域架构-收集分流方案.md" stage A).
+ * fallback. Item/block texture stitching is managed by the vanilla TextureMap;
+ * explicitly registered custom atlases use {@link DefinitionTextureMap}.
  * <p>
  * Responsibilities are narrowed to two:
  * <ol>
@@ -35,15 +33,13 @@ import java.util.List;
  *       the missing semantics of vanilla {@code TextureMap.getAtlasSprite}).</li>
  * </ol>
  * <p>
- * UI-domain assets (the {@code catframe:gui} atlas definition) do not pass through
- * this class — they are driven by the independent
- * {@code GuiTextureStitchEvent} (Pre / On / Post) chain, see
- * {@link decok.dfcdvadstf.catframe.adapter.vanilla.model.GuiTextureStitchHandler}.
+ * Custom atlas definitions do not pass through this class; they are loaded by
+ * {@link DefinitionTextureMap} through the same vanilla stitching pipeline.
  */
 @SideOnly(Side.CLIENT)
 public final class AtlasManager {
 
-    /** blocks atlas id (IAtlas.getAtlasName semantics; aligned with the Wiki: the vanilla
+    /** blocks atlas id (aligned with the Wiki: the vanilla
      * definition file {@code assets/minecraft/atlases/blocks.json} → atlas id {@code minecraft:blocks}). */
     public static final String BLOCK_ATLAS_ID = "minecraft:blocks";
     /** items atlas id (aligned with the Wiki: {@code atlases/items.json} → {@code minecraft:items}). */
@@ -64,8 +60,8 @@ public final class AtlasManager {
      * Only <b>plain refs</b> are expressible (spriteId == resource and no pixel
      * transform); definition output carrying unstitch / paletted_permutations
      * pixel transforms or multi-atlas targets cannot be expressed by vanilla and
-     * is parked with a log entry (UI-domain assets take the independent
-     * {@code GuiTextureStitchEvent} chain and are not covered here).
+     * is parked with a log entry. Registered custom atlases use
+     * {@link DefinitionTextureMap} and are not covered here.
      *
      * @param map the vanilla atlas currently being stitched (type 0 blocks / type 1 items)
      */
@@ -79,7 +75,7 @@ public final class AtlasManager {
             // Transform/rename refs are parked: vanilla stitching cannot express them
             if (ref.transform() != null || !ref.resource().equals(ref.spriteId())) {
                 parked++;
-                CatFrame.logger.info("[CatAtlas] vanilla backend: '{}' parked (requires CatAtlas backend: transform={})",
+                CatFrame.logger.info("[AtlasManager] vanilla backend: '{}' parked (not expressible by TextureMap: transform={})",
                         ref.spriteId(), ref.transform() != null);
                 continue;
             }
@@ -91,7 +87,7 @@ public final class AtlasManager {
             VanillaTextureTracker.trackRegisteredKey(key, itemAtlas);
             registered++;
         }
-        CatFrame.logger.info("[CatAtlas] vanilla backend feed: atlas='{}' registered={} parked={}",
+        CatFrame.logger.info("[AtlasManager] vanilla backend feed: atlas='{}' registered={} parked={}",
                 atlasId, registered, parked);
     }
 

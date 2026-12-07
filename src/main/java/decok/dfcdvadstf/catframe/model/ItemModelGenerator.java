@@ -5,7 +5,6 @@ import decok.dfcdvadstf.catframe.CatFrameConfig;
 import decok.dfcdvadstf.catframe.core.Direction;
 import decok.dfcdvadstf.catframe.model.core.AtlasPixelCache;
 import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake;
-import decok.dfcdvadstf.catframe.resources.atlas.Sprite;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.util.IIcon;
 
@@ -51,20 +50,10 @@ public class ItemModelGenerator {
     public static List<JsonModelBake.BakedQuad> bakeSideFaces(IIcon icon, int tintIndex) {
         List<JsonModelBake.BakedQuad> quads = new ArrayList<>();
 
-        // Pixel source: CatSprite reads its CPU-owned pixels directly; vanilla
-        // sprites use the AtlasPixelCache UV-region content slice. Both grids
-        // are content-sized.
-        // Pixel source: CatSprite reads its CPU-owned pixels directly; vanilla
-        // sprites use the AtlasPixelCache UV-region content slice. Both grids
-        // are content-sized.
+        // Vanilla sprites use the AtlasPixelCache UV-region content slice.
         int[] flatPixels;
         int width, height;
-        if (icon instanceof Sprite) {
-            Sprite catSprite = (Sprite) icon;
-            flatPixels = catSprite.getPixels();
-            width = catSprite.getIconWidth();
-            height = catSprite.getIconHeight();
-        } else if (icon instanceof TextureAtlasSprite) {
+        if (icon instanceof TextureAtlasSprite) {
             TextureAtlasSprite sprite = (TextureAtlasSprite) icon;
 
             // Grid/scale are driven by the UV-region content slice, not by

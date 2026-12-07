@@ -21,9 +21,8 @@ public class TexturesStitch {
             ModelManagerDataLoader.init();
             // [Render three-domain architecture] Vanilla backend (the only path): feed the
             // definition-driven collection into the vanilla blocks atlas (registerIcon), and the
-            // vanilla stitcher performs layout + upload. UI-domain assets (the catframe:gui atlas
-            // definition) are not part of this — they go through the independent
-            // GuiTextureStitchEvent chain.
+            // vanilla stitcher performs layout + upload. Registered custom atlases such as
+            // catframe:gui reload through GuiTextureStitchHandler and DefinitionTextureMap.
             AtlasManager.registerDefinedSprites(event.map);
             // Register vanilla model textures before atlas is stitched
             VanillaTextureTracker.registerTextures(event.map);

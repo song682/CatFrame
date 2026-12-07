@@ -8,9 +8,10 @@ import cpw.mods.fml.relauncher.SideOnly;
  * source kinds M2 unstitch (grid clipping) and M4 paletted_permutations
  * (key-color replacement); an optional payload of SpriteRef.
  * <p>
- * Transforms are constructed on the main thread in CatSpriteLoader (closures
- * capture palette/overlay pixels) and applied on the parallel decode threads —
- * implementations must be stateless and thread-safe (read-only closures).
+ * Transforms are constructed on the main thread in the source implementations
+ * (closures capture palette/overlay pixels) and applied by
+ * {@link DefinitionSpriteLoader}; implementations must be stateless and
+ * thread-safe (read-only closures).
  */
 @SideOnly(Side.CLIENT)
 public interface PixelTransform {
@@ -26,7 +27,7 @@ public interface PixelTransform {
     Result apply(int[] src, int srcWidth, int srcHeight);
 
     /**
-     * Transform result: output pixels and output size (CatSprite content size is based on this).
+     * Transform result: output pixels and output size (sprite content size is based on this).
      */
     final class Result {
         /** Output pixels (flat ARGB, row-major). */

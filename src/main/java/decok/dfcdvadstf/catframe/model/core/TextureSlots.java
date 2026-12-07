@@ -4,7 +4,6 @@ import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.resources.atlas.AtlasManager;
-import decok.dfcdvadstf.catframe.resources.atlas.Sprite;
 import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -111,12 +110,6 @@ public class TextureSlots {
      * @return true=blocks atlas (incl. fallback), false=items atlas
      */
     public static boolean isBlockAtlas(@Nullable IIcon icon) {
-        // 0. Custom-atlas sprites: classify by owning atlas id (design doc's custom stitching hook),
-        //     must check before instanceof TextureAtlasSprite — otherwise CatSprite always classified as blocks.
-        // Custom-atlas sprites are classified by their owning atlas id.
-        if (icon instanceof Sprite) {
-            return AtlasManager.BLOCK_ATLAS_ID.equals(((Sprite) icon).getAtlasId());
-        }
         if (!(icon instanceof TextureAtlasSprite)) return true;
         try {
             String name = icon.getIconName();

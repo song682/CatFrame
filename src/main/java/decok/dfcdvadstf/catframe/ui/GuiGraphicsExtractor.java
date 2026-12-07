@@ -2,7 +2,6 @@ package decok.dfcdvadstf.catframe.ui;
 
 import decok.dfcdvadstf.catframe.core.component.DataComponents;
 import decok.dfcdvadstf.catframe.core.component.predicates.ItemStackComponents;
-import decok.dfcdvadstf.catframe.resources.atlas.Sprite;
 import decok.dfcdvadstf.catframe.utils.ObjectsUtil;
 import decok.dfcdvadstf.catframe.world.tooltip.ItemTooltipImages;
 import decok.dfcdvadstf.catframe.world.tooltip.TooltipComponent;
@@ -26,6 +25,7 @@ import decok.dfcdvadstf.catframe.ui.util.TextureStretchingMetadata;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.Tessellator;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
@@ -389,9 +389,9 @@ public class GuiGraphicsExtractor {
     private static final class DrawBinding {
         final ResourceLocation bind;
         @Nullable
-        final Sprite sprite;
+        final TextureAtlasSprite sprite;
 
-        DrawBinding(ResourceLocation bind, @Nullable Sprite sprite) {
+        DrawBinding(ResourceLocation bind, @Nullable TextureAtlasSprite sprite) {
             this.bind = bind;
             this.sprite = sprite;
         }
@@ -404,7 +404,7 @@ public class GuiGraphicsExtractor {
      */
     private DrawBinding resolve(ResourceLocation texture) {
         if (texture != null) {
-            Sprite sprite = UiTextureAtlasManager.resolve(texture);
+            TextureAtlasSprite sprite = UiTextureAtlasManager.resolve(texture);
             if (sprite != null) {
                 return new DrawBinding(UiTextureAtlasManager.getAtlasLocation(), sprite);
             }
@@ -473,11 +473,11 @@ public class GuiGraphicsExtractor {
     /**
      * Atlas sprite UV range mapping: normalized pixel coords [0,1] → sprite UV.
      */
-    private float mapU(Sprite sprite, float u) {
+    private float mapU(TextureAtlasSprite sprite, float u) {
         return sprite.getMinU() + (sprite.getMaxU() - sprite.getMinU()) * u;
     }
 
-    private float mapV(Sprite sprite, float v) {
+    private float mapV(TextureAtlasSprite sprite, float v) {
         return sprite.getMinV() + (sprite.getMaxV() - sprite.getMinV()) * v;
     }
 
@@ -487,7 +487,7 @@ public class GuiGraphicsExtractor {
      */
     private void emitQuad(Tessellator t, int sx, int sy, int sw, int sh,
             float u1, float v1, float u2, float v2, float alpha,
-            @Nullable Sprite sprite) {
+            @Nullable TextureAtlasSprite sprite) {
         float uu1 = sprite != null ? mapU(sprite, u1) : u1;
         float uu2 = sprite != null ? mapU(sprite, u2) : u2;
         float vv1 = sprite != null ? mapV(sprite, v1) : v1;
@@ -968,7 +968,7 @@ public class GuiGraphicsExtractor {
      */
     private void addTiledQuad(Tessellator t, int sx, int sy, int screenW, int screenH,
             float texU, float texV, float texTileW, float texTileH,
-            int texW, int texH, @Nullable Sprite sprite) {
+            int texW, int texH, @Nullable TextureAtlasSprite sprite) {
         for (int offX = 0; offX < screenW; offX += (int) texTileW) {
             for (int offY = 0; offY < screenH; offY += (int) texTileH) {
                 int drawW = Math.min((int) texTileW, screenW - offX);

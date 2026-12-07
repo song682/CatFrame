@@ -33,11 +33,9 @@ import java.util.Map;
  * <p>
  * [Render three-domain architecture] Collection routing: after loading all
  * definitions they are consumed by atlas id ownership — blocks / items
- * definitions feed the vanilla TextureMap
- * ({@code CatAtlasManager.registerDefinedSprites}), the {@code catframe:gui}
- * definition feeds the CatFrame-built GUI atlas
- * ({@code UiTextureAtlasManager}, independent event chain); definitions of other
- * atlas ids are handled by their respective consumers.
+ * definitions feed the vanilla TextureMap ({@code AtlasManager.registerDefinedSprites}),
+ * while explicitly registered definitions such as {@code catframe:gui} feed a
+ * {@link DefinitionTextureMap}. Other definitions remain available to their consumers.
  */
 @SideOnly(Side.CLIENT)
 public final class AtlasDefinitionLoader {
@@ -96,8 +94,8 @@ public final class AtlasDefinitionLoader {
      *   <li>duplicate sprite id → warn + skip (first wins, mirroring pack override semantics);</li>
      *   <li>the SpriteRef atlasId override field is only debug-logged (the consumer decides whether to accept cross-atlas refs).</li>
      * </ol>
-     * Shared by {@code CatAtlasManager.registerDefinedSprites} (vanilla blocks/items
-     * output end) and {@code UiTextureAtlasManager} (the {@code catframe:gui} GUI atlas).
+     * Shared by {@code AtlasManager.registerDefinedSprites} (vanilla blocks/items
+     * output end) and {@code DefinitionTextureMap} (registered custom atlases).
      *
      * @param atlasId atlas id ({@code <ns>:<id>}, e.g. {@code minecraft:blocks} / {@code catframe:gui})
      * @return deduplicated sprite ref list (empty when the definition is missing)

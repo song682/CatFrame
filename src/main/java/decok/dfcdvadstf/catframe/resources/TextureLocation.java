@@ -2,9 +2,9 @@ package decok.dfcdvadstf.catframe.resources;
 
 import decok.dfcdvadstf.catframe.model.VanillaTextureTracker;
 import decok.dfcdvadstf.catframe.resources.atlas.AtlasManager;
-import decok.dfcdvadstf.catframe.resources.atlas.Sprite;
 import decok.dfcdvadstf.catframe.ui.UiTextureAtlasManager;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.util.IIcon;
 import net.minecraft.util.ResourceLocation;
@@ -161,9 +161,9 @@ public class TextureLocation extends ResourceLocation implements IIcon {
      */
     @Nullable
     public IIcon current() {
-        Sprite ui = UiTextureAtlasManager.findSprite(publishKey);
+        TextureAtlasSprite ui = UiTextureAtlasManager.findSprite(publishKey);
         // A published missing placeholder is not a hit: the vanilla atlas may still own the id
-        if (ui != null && !ui.isMissing()) {
+        if (ui != null && ui != UiTextureAtlasManager.getMissingSprite()) {
             return ui;
         }
         IIcon vanilla = findVanillaIcon();

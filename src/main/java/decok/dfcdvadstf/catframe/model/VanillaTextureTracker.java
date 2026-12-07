@@ -38,7 +38,7 @@ public class VanillaTextureTracker {
      * Only serves vanilla atlas (TextureMap) paths — 1.7.10 vanilla key semantics
      * is basePath (e.g. {@code minecraft:blocks/ladder} → {@code ladder}); CatFrame
      * data-driven atlas keys are full texture paths, managed independently by
-     * {@code CatAtlasManager}, unrelated to this method.
+     * {@code AtlasManager}, unrelated to this method.
      *
      * <p>[Hot Update rollback] Key strategy convergence: namespace stripping only for minecraft
      * (flat keys stay idempotent with {@code block.registerBlockIcons()} and OptiFine CTM
@@ -148,7 +148,7 @@ public class VanillaTextureTracker {
 
     /**
      * [Hot Update rollback] Register a key that was registered to the vanilla atlas
-     * (for Post diagnostic comparison). Written by both {@code CatAtlasManager.registerDefinedSprites}
+     * (for Post diagnostic comparison). Written by both {@code AtlasManager.registerDefinedSprites}
      * (definition-driven output) and {@link #registerTextures}/{@link #registerItemTextures}
      * (model-driven).
      */
@@ -214,9 +214,9 @@ public class VanillaTextureTracker {
         // [Hot Update rollback] Diagnostic compensation: registered keys vs upload results (blocks atlas)
         verifyUploaded(map, registeredBlockKeys, "blocks");
 
-        // Publish CatAtlas sprites AFTER the vanilla collection loops (they would
+        // Publish definition-backed sprites AFTER the vanilla collection loops (they would
         // overwrite Pre-stage results) and BEFORE the bake barrier below.
-        // [Render three-domain architecture] CatAtlas custom stitching retired; no custom sprites to publish.
+        // [Render three-domain architecture] Custom sprite publishing retired; no custom sprites to publish.
 
         // GPU readback: read atlas pixels on main thread once, for async bake threads to use pure CPU
         AtlasPixelCache.readAtlas(map, blockIcons);
@@ -260,7 +260,7 @@ public class VanillaTextureTracker {
         java.util.List<IIcon> itemIcons = itemRes.icons;
         // [Hot Update rollback] Diagnostic compensation: registered keys vs upload results (items atlas)
         verifyUploaded(itemMap, registeredItemKeys, "items");
-        // [Render three-domain architecture] CatAtlas custom stitching retired; no custom sprites to republish.
+        // [Render three-domain architecture] Custom sprite publishing retired; no custom sprites to republish.
         // GPU readback of item atlas (UVs are now final, overwriting early data from onTextureStitchPost)
         AtlasPixelCache.readAtlas(itemMap, itemIcons);
         // Don't clear pendingItemTextures — retain data for multiple stitch re-collection

@@ -6,7 +6,6 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
-import decok.dfcdvadstf.catframe.ui.UiTextureAtlasManager;
 import decok.dfcdvadstf.catframe.ui.components.toast.SimpleToast;
 import decok.dfcdvadstf.catframe.ui.components.toast.ToastOverlay;
 import decok.dfcdvadstf.catframe.ui.overlay.OverlayManager;
@@ -72,8 +71,6 @@ public class ClientOverlayHandler {
             return;
         }
         OverlayManager.INSTANCE.updateAll();
-        // [Render three-domain architecture] UI atlas animation tick (CatAtlas region re-upload; zero overhead when assets are static)
-        UiTextureAtlasManager.tickAnimations();
     }
 
     /**

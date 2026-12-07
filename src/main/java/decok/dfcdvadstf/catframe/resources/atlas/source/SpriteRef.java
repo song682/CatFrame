@@ -10,7 +10,7 @@ import net.minecraft.util.ResourceLocation;
  * <p>
  * Field semantics:
  * <ul>
- *   <li>{@code spriteId} — the publish key (textureIcons key + CatSprite.texturePath),
+ *   <li>{@code spriteId} — the publish key (textureIcons key + vanilla sprite icon name),
  *       e.g. {@code minecraft:block/stone};</li>
  *   <li>{@code resource} — the source texture path (default = spriteId), looked up at
  *       decode time in the 1.7.10 plural texture directories (textures/blocks|items);</li>

@@ -3,35 +3,19 @@ package decok.dfcdvadstf.catframe.adapter.vanilla.model;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import decok.dfcdvadstf.catframe.resources.atlas.TextureMapRegistry;
 import decok.dfcdvadstf.catframe.ui.GuiTextureStitchEvent;
 import net.minecraftforge.client.event.TextureStitchEvent;
 import net.minecraftforge.common.MinecraftForge;
 
 /**
- * UI atlas stitching driver (render three-domain architecture): bridges the vanilla
- * {@code TextureStitchEvent} resource sync points (two full reloads: startGame + refreshResources)
- * into the UI domain's <b>independent</b> event chain {@link GuiTextureStitchEvent} (Pre / On / Post).
+ * Bridges vanilla texture stitch boundaries to definition-backed custom maps.
  * <p>
- * Firing timing:
- * <ul>
- *   <li>{@code TextureStitchEvent.Pre} (type 0 = blocks atlas, start of the FML resource reload) →
- *       post {@code GuiTextureStitchEvent.Pre} (collect) + {@code GuiTextureStitchEvent.On}
- *       (stitch + upload) — the UI atlas is a standalone GL texture, so it can run in parallel
- *       with the blocks stitch without conflict;</li>
- *   <li>{@code TextureStitchEvent.Post} (type 1 = items atlas, the last vanilla atlas to finish) →
- *       post {@code GuiTextureStitchEvent.Post} (publish lookups) — this guarantees the UI lookup
- *       table only becomes ready after every vanilla texture has been loaded.</li>
- * </ul>
- * <p>
- * The UI atlas does not take part in the vanilla blocks/items stitch (no {@code registerIcon} into
- * {@code TextureMap}); consumers only serve CatFrame's own UI (theme / component tree / tooltip),
- * while vanilla GUIs and third-party GUIs keep binding textures one by one — zero impact.
- * <p>
- * Stage A skeleton: only drives the event chain (with logging); the collect / stitch / publish
- * consumers are filled in at stage B.
- *
- * <p>Bridges the vanilla TextureStitchEvent sync points into the independent
- * GuiTextureStitchEvent chain (Pre/On/Post) that drives the CatFrame GUI atlas.
+ * On the blocks Pre boundary, GUI lookups are invalidated and every registered
+ * custom {@code TextureMap} is reloaded through {@code TextureManager}. Each map
+ * then receives its own Forge Pre/Post events while the vanilla stitcher runs.
+ * The GUI Post notification waits for the items atlas, preserving the existing
+ * guarantee that all vanilla textures are loaded before UI publication.
  */
 @SideOnly(Side.CLIENT)
 public class GuiTextureStitchHandler {
@@ -42,7 +26,7 @@ public class GuiTextureStitchHandler {
             return;
         }
         MinecraftForge.EVENT_BUS.post(new GuiTextureStitchEvent.Pre());
-        MinecraftForge.EVENT_BUS.post(new GuiTextureStitchEvent.On());
+        TextureMapRegistry.reloadAll();
     }
 
     @SubscribeEvent

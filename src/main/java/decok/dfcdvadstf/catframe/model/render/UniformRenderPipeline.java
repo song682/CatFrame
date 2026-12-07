@@ -101,7 +101,7 @@ public final class UniformRenderPipeline {
             }
         }
 
-        // World rendering binds the CatAtlas: blocks with getRenderBlockPass()==1 go to the translucent group
+        // World rendering binds the vanilla blocks atlas: blocks with getRenderBlockPass()==1 go to the translucent group
         // (blending enabled), others go to the solid group (alpha test). Not opaque and culling remains enabled (disableCull=false).
         // Note: on the inline world path the RenderTypeKey only keys batch grouping — flushInline writes vertices
         // into the vanilla chunk Tessellator without touching GL; the force_translucent pass split above is what

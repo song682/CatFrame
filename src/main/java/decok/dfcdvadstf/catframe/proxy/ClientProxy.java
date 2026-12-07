@@ -19,6 +19,7 @@ import decok.dfcdvadstf.catframe.model.render.extension.tint.LeavesInHandTintPro
 import decok.dfcdvadstf.catframe.model.render.extension.tint.LeavesTintProvider;
 import decok.dfcdvadstf.catframe.model.render.extension.tint.RedstoneWireTintProvider;
 import decok.dfcdvadstf.catframe.model.render.extension.tint.TintRegistry;
+import decok.dfcdvadstf.catframe.resources.atlas.TextureMapRegistry;
 import decok.dfcdvadstf.catframe.resources.builtin.BuiltinPackDescriptor;
 import decok.dfcdvadstf.catframe.resources.builtin.BuiltinPackRegistry;
 import decok.dfcdvadstf.catframe.ui.UiTextureAtlasManager;
@@ -58,14 +59,12 @@ public class ClientProxy extends CommonProxy {
         // BOTH-context overlay (HUD + any open screen, main menu included).
         MinecraftForge.EVENT_BUS.register(new ClientOverlayHandler());
 
-        // Flush CatFrame world blocks after the vanilla world pass, bound to the
-        // CatAtlas (the single texture source): table misses already resolved to the
-        // CatAtlas missing square during baking.
-        // [Render three-domain architecture] WorldRenderHandler retired: under vanilla backend BLOCK_WORLD
-        // is inlined into vanilla batches during chunk compilation, Post path has no consumers.
+        // WorldRenderHandler is retired: under the vanilla backend BLOCK_WORLD is inlined
+        // into vanilla batches during chunk compilation, so the Post path has no consumers.
+        // Register the GUI definition as a native TextureMap; vanilla owns stitching and upload.
+        TextureMapRegistry.register(UiTextureAtlasManager.ATLAS_LOCATION, UiTextureAtlasManager.ATLAS_ID);
         MinecraftForge.EVENT_BUS.register(new GuiTextureStitchHandler());
-        // [Render three-domain architecture] UI atlas core: subscribes to GuiTextureStitchEvent three phases
-        // (Pre collect / On stitch upload / Post publish lookup), drives the catframe:gui custom GUI atlas.
+        // GUI readiness notifications only; sprite lookup is served by the native TextureMap.
         MinecraftForge.EVENT_BUS.register(new UiTextureAtlasManager());
 
         OverlayManager.INSTANCE.register(ActionBarOverlay.INSTANCE);

@@ -19,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * General model render extension registry (internal implementation).
  * <p>
  * <b>External entry point</b>: external mods should register extensions via the
- * {@link ModelRenderExtensions} facade;
+ * {@link ModelRenderRegistry} facade;
  * this class's registration API is reserved for internal use (lazy loading of built-in extensions).
  * By registering an {@link IModelRenderExtension}, mods can modify, cull, tint, or brighten each quad
  * baked by CatFrame.

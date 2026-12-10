@@ -26,7 +26,7 @@ import java.util.List;
  * The existing {@link #getModels()} keeps its
  * original meaning (static model paths); dynamic layers surface through {@link #getLayers()}.
  */
-public final class EvalResult {
+public class EvalResult {
 
     /**
      * A single render layer: either a static model path or a dynamic content stack.

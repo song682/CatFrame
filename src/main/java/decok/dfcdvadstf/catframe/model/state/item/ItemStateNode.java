@@ -4,6 +4,7 @@ import com.google.gson.*;
 import decok.dfcdvadstf.catframe.core.StringRepresentable;
 import decok.dfcdvadstf.catframe.model.render.api.DisplayContext;
 import decok.dfcdvadstf.catframe.model.state.item.tint.*;
+import net.minecraft.item.ItemStack;
 
 import javax.annotation.Nullable;
 import javax.vecmath.Matrix4d;

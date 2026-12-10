@@ -14,7 +14,7 @@ import java.util.Map;
  * (bare name + {@code minecraft:} dual key); third-party mods register via
  * {@link #register(String, String, ItemPropertyProvider)} (enforced {@code modid:name} namespace).
  * <p>
- * {@link #registerDefaults()} is called once during mod initialization and registers all 33+
+ * {@link ItemProperties#registerDefaults()} is called once during mod initialization and registers all 33+
  * properties defined in the wiki spec. Unimplemented properties provide safe placeholder values
  * (false / 0 / ""), so the decision tree never crashes.
  */

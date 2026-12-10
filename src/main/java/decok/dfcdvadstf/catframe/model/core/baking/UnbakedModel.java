@@ -3,7 +3,7 @@ package decok.dfcdvadstf.catframe.model.core.baking;
 import decok.dfcdvadstf.catframe.model.ItemModelGenerator;
 import decok.dfcdvadstf.catframe.model.core.ModelJson;
 import decok.dfcdvadstf.catframe.model.core.TextureSlots;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 
 import javax.annotation.Nullable;
 import java.util.List;

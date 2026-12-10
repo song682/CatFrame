@@ -4,11 +4,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.CatFrameConfig;
-import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
-import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
-import decok.dfcdvadstf.catframe.model.state.BlockStateInheritance;
-import decok.dfcdvadstf.catframe.model.state.IMetadataBlockstateRedirect;
-import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
+import decok.dfcdvadstf.catframe.model.state.block.*;
 import decok.dfcdvadstf.catframe.utils.ResourceIds;
 import net.minecraft.block.Block;
 

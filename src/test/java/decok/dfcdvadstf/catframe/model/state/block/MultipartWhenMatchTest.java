@@ -1,19 +1,10 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
-import decok.dfcdvadstf.catframe.model.state.block.BlockstateJson;
 import org.junit.Test;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * Verification for the {@link BlockstateJson.MultipartWhen} precomputed pipe-split tables:
@@ -108,6 +99,6 @@ public class MultipartWhenMatchTest {
         assertNotNull(when.allowedByProp);
         assertArrayEquals(new String[]{"north", "east"}, when.allowedByProp.get("facing"));
         assertTrue(when.matches(props("facing", "east")));
-        assertTrue(!when.matches(props("facing", "south")));
+        assertFalse(when.matches(props("facing", "south")));
     }
 }

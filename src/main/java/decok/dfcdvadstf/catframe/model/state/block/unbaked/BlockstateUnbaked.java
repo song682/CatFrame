@@ -1,11 +1,6 @@
-package decok.dfcdvadstf.catframe.model.state.unbaked;
+package decok.dfcdvadstf.catframe.model.state.block.unbaked;
 
-import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
-import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
-import decok.dfcdvadstf.catframe.model.state.BlockstateRepair;
-import decok.dfcdvadstf.catframe.model.state.BlockstateView;
-import decok.dfcdvadstf.catframe.model.state.IMetadataBlockstateRedirect;
+import decok.dfcdvadstf.catframe.model.state.block.*;
 
 import javax.annotation.Nullable;
 import java.util.function.Consumer;

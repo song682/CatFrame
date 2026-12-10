@@ -1,11 +1,10 @@
 package decok.dfcdvadstf.catframe.model.state.item;
 
 import decok.dfcdvadstf.catframe.model.BakedModelCache;
-import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
 import decok.dfcdvadstf.catframe.model.render.UniformRenderPipeline;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
+import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 import decok.dfcdvadstf.catframe.model.state.item.tint.ItemTint;
-import decok.dfcdvadstf.catframe.model.state.property.ItemProperties;
 import net.minecraft.item.ItemStack;
 
 import javax.annotation.Nullable;

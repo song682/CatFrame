@@ -1,7 +1,7 @@
 package decok.dfcdvadstf.catframe.recipe;
 
-import decok.dfcdvadstf.catframe.tags.TagManager;
 import decok.dfcdvadstf.catframe.tags.TagKey;
+import decok.dfcdvadstf.catframe.tags.TagManager;
 import net.minecraft.block.Block;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.Item;
@@ -12,7 +12,10 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.world.World;
 import net.minecraftforge.oredict.OreDictionary;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Shapeless Tag Recipe

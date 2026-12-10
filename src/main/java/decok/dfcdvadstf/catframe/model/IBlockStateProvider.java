@@ -1,7 +1,7 @@
 package decok.dfcdvadstf.catframe.model;
 
-import decok.dfcdvadstf.catframe.model.state.BlockState;
-import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.model.state.block.BlockState;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;

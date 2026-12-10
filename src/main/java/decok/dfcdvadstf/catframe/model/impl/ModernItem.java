@@ -10,7 +10,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 
-import java.util.*;
+import java.util.List;
 
 /**
  * ModernItem — extended Item with one key feature over vanilla Item:

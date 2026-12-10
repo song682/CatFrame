@@ -1,15 +1,13 @@
 package decok.dfcdvadstf.catframe.ui.screens.container;
 
+import decok.dfcdvadstf.catframe.ui.screens.container.data.ContainerData;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.InventoryPlayer;
-import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import decok.dfcdvadstf.catframe.ui.screens.container.data.ContainerData;
 
 /**
  * <p>

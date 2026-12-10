@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 import com.google.gson.*;
 import com.google.gson.annotations.SerializedName;

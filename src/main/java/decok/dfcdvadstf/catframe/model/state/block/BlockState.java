@@ -1,6 +1,6 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
-import decok.dfcdvadstf.catframe.model.state.property.Property;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.Property;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;

@@ -14,7 +14,7 @@ import decok.dfcdvadstf.catframe.adapter.vanilla.model.RenderItemInFrameHandler;
 import decok.dfcdvadstf.catframe.adapter.vanilla.model.TexturesStitch;
 import decok.dfcdvadstf.catframe.core.RegisteredComponents;
 import decok.dfcdvadstf.catframe.datapack.DataPackSync;
-import decok.dfcdvadstf.catframe.model.state.BlockPlacementResolvers;
+import decok.dfcdvadstf.catframe.model.state.block.BlockPlacementResolvers;
 import decok.dfcdvadstf.catframe.network.OverlayNetwork;
 import decok.dfcdvadstf.catframe.tags.TagManager;
 import net.minecraftforge.common.MinecraftForge;

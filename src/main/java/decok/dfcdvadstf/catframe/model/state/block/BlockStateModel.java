@@ -1,7 +1,6 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
-import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 

@@ -1,6 +1,6 @@
 package decok.dfcdvadstf.catframe.mixin.middle.block;
 
-import decok.dfcdvadstf.catframe.model.state.BlockPlacementResolvers;
+import decok.dfcdvadstf.catframe.model.state.block.BlockPlacementResolvers;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.world.World;

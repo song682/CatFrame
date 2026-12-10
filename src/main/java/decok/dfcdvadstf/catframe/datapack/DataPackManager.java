@@ -2,8 +2,8 @@ package decok.dfcdvadstf.catframe.datapack;
 
 import decok.dfcdvadstf.catframe.datapack.content.FunctionsContentLoader;
 import decok.dfcdvadstf.catframe.datapack.content.RecipesContentLoader;
-import decok.dfcdvadstf.catframe.datapack.mcfunction.FunctionManager;
 import decok.dfcdvadstf.catframe.datapack.content.TagsContentLoader;
+import decok.dfcdvadstf.catframe.datapack.mcfunction.FunctionManager;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 

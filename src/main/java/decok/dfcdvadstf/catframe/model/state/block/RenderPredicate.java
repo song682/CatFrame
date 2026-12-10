@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 /**
  * Render predicate — an independent veto on whether a block state should emit geometry,

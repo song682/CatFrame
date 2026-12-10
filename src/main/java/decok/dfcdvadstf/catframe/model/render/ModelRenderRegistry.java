@@ -3,18 +3,14 @@ package decok.dfcdvadstf.catframe.model.render;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
+import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.render.api.RenderContext;
 import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
-import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
-import decok.dfcdvadstf.catframe.model.render.extension.DisplayTransformExtension;
-import decok.dfcdvadstf.catframe.model.render.extension.BlockDestroyExtension;
-import decok.dfcdvadstf.catframe.model.render.extension.FaceCullExtension;
-import decok.dfcdvadstf.catframe.model.render.extension.GuiLightExtension;
-import decok.dfcdvadstf.catframe.model.render.extension.LightPolicyExtension;
+import decok.dfcdvadstf.catframe.model.render.extension.*;
 import decok.dfcdvadstf.catframe.model.render.extension.ao.AOComputeExtension;
 import decok.dfcdvadstf.catframe.model.render.extension.ao.AOShadeExtension;
 import decok.dfcdvadstf.catframe.model.render.extension.tint.TintRenderExtension;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -23,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * General model render extension registry (internal implementation).
  * <p>
  * <b>External entry point</b>: external mods should register extensions via the
- * {@link decok.dfcdvadstf.catframe.model.render.api.ModelRenderExtensions} facade;
+ * {@link ModelRenderExtensions} facade;
  * this class's registration API is reserved for internal use (lazy loading of built-in extensions).
  * By registering an {@link IModelRenderExtension}, mods can modify, cull, tint, or brighten each quad
  * baked by CatFrame.

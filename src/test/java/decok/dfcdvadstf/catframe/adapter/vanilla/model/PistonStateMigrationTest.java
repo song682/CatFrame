@@ -3,7 +3,7 @@ package decok.dfcdvadstf.catframe.adapter.vanilla.model;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.world.level.block.state.PistonType;
 import org.junit.Test;
 
@@ -17,10 +17,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * Regression coverage for the piston head type migration.

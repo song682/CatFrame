@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;

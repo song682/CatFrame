@@ -1,8 +1,10 @@
 package decok.dfcdvadstf.catframe.model.state;
 
-import decok.dfcdvadstf.catframe.model.state.property.BooleanProperty;
-import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
+import decok.dfcdvadstf.catframe.model.state.block.BlockState;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.BooleanProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.MappedMetaProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.Property;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.item.Item;
@@ -12,10 +14,7 @@ import org.junit.Test;
 
 import java.util.Arrays;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * Item-side write-back: {@link BlockState#applyToStack(ItemStack)} must close the loop

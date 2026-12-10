@@ -1,16 +1,15 @@
 package decok.dfcdvadstf.catframe.model.state;
 
-import decok.dfcdvadstf.catframe.model.state.property.BooleanProperty;
-import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
+import decok.dfcdvadstf.catframe.model.state.block.BlockState;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.BooleanProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.MappedMetaProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.Property;
 import org.junit.Test;
 
 import java.util.Arrays;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * The not-encodable side of {@link BlockStateDefinition#getMetaFromState(BlockState)}: a state
@@ -31,7 +30,7 @@ public class BlockStateMetaUnencodableTest {
     public void dynamicPropertyOffItsFirstValueCannotBeEncoded() {
         Property<?> variant = MappedMetaProperty.of("variant", Arrays.asList("oak", "spruce"), 0x7, 0, false);
         Property<Boolean> powered = BooleanProperty.create("powered");
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("dynamic")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("dynamic")
                 .add(variant, powered)
                 .dynamic(powered)
                 .create();
@@ -50,10 +49,10 @@ public class BlockStateMetaUnencodableTest {
 
     @Test
     public void foreignAndNullStatesCannotBeEncoded() {
-        BlockStateDefinition<String> left = new BlockStateDefinition.Builder<String>("left")
+        BlockStateDefinition<String> left = new BlockStateDefinition.Builder<>("left")
                 .add(MappedMetaProperty.of("variant", Arrays.asList("a", "b"), 0x7, 0, false))
                 .create();
-        BlockStateDefinition<String> right = new BlockStateDefinition.Builder<String>("right")
+        BlockStateDefinition<String> right = new BlockStateDefinition.Builder<>("right")
                 .add(MappedMetaProperty.of("variant", Arrays.asList("a", "b"), 0x7, 0, false))
                 .create();
 
@@ -68,7 +67,7 @@ public class BlockStateMetaUnencodableTest {
         Property<String> a = Property.create("a", String.class, Arrays.asList("0", "1", "2", "3"));
         Property<String> b = Property.create("b", String.class, Arrays.asList("0", "1", "2", "3"));
         Property<String> c = Property.create("c", String.class, Arrays.asList("0", "1", "2", "3"));
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("wide")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("wide")
                 .add(a, b, c)
                 .create();
 
@@ -91,7 +90,7 @@ public class BlockStateMetaUnencodableTest {
     @Test
     public void metaCodecDefinitionStillEncodesThroughTheResidentTable() {
         // a positional codec has no per-property encoder, yet the reverse table covers it
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("codec")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("codec")
                 .add(Property.create("shape", String.class, Arrays.asList("straight", "left", "right")))
                 .metaCodec(meta -> new Comparable<?>[]{meta % 2 == 0 ? "straight" : "left"})
                 .create();

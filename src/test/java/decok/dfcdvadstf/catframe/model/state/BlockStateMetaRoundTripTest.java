@@ -1,19 +1,14 @@
 package decok.dfcdvadstf.catframe.model.state;
 
-import decok.dfcdvadstf.catframe.model.state.property.BooleanProperty;
-import decok.dfcdvadstf.catframe.model.state.property.EnumMetaProperty;
-import decok.dfcdvadstf.catframe.model.state.property.IntegerRangeProperty;
-import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
-import decok.dfcdvadstf.catframe.model.state.property.TableMetaProperty;
+import decok.dfcdvadstf.catframe.model.state.block.BlockState;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
 import decok.dfcdvadstf.catframe.world.level.block.state.DoubleBlockHalf;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.*;
 import org.junit.Test;
 
 import java.util.Arrays;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * Encoding round trip for {@link BlockStateDefinition#getMetaFromState(BlockState)} against the
@@ -41,7 +36,7 @@ public class BlockStateMetaRoundTripTest {
 
     @Test
     public void clampedMappedPropertyEncodesToTheSmallestMeta() {
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("sapling")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("sapling")
                 .add(MappedMetaProperty.of("variant", Arrays.asList("oak", "spruce", "birch"), 0x7, 0, false))
                 .create();
 
@@ -54,7 +49,7 @@ public class BlockStateMetaRoundTripTest {
 
     @Test
     public void wrappedMappedPropertyRoundTrips() {
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("log")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("log")
                 .add(MappedMetaProperty.of("axis", Arrays.asList("y", "x", "z"), 0xC, 2, true))
                 .create();
 
@@ -67,7 +62,7 @@ public class BlockStateMetaRoundTripTest {
 
     @Test
     public void tablePropertyRoundTripsThroughItsRawSlots() {
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("dirt")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("dirt")
                 .add(TableMetaProperty.of("variant", Arrays.asList("default", "coarse", "podzol"),
                         0xF, 0, "default", "default", "coarse", "podzol"))
                 .create();
@@ -80,7 +75,7 @@ public class BlockStateMetaRoundTripTest {
 
     @Test
     public void enumFieldModeRoundTrips() {
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("double_plant")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("double_plant")
                 .add(EnumMetaProperty.create("half", DoubleBlockHalf.class,
                         Arrays.asList(DoubleBlockHalf.LOWER, DoubleBlockHalf.UPPER), 8, 3, false))
                 .create();
@@ -93,7 +88,7 @@ public class BlockStateMetaRoundTripTest {
 
     @Test
     public void enumTableModeRoundTrips() {
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("torch")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("torch")
                 .add(EnumMetaProperty.withTable("half", 0x7, 0, DoubleBlockHalf.LOWER,
                         DoubleBlockHalf.UPPER, DoubleBlockHalf.LOWER,
                         DoubleBlockHalf.LOWER, DoubleBlockHalf.LOWER))
@@ -108,21 +103,21 @@ public class BlockStateMetaRoundTripTest {
 
     @Test
     public void integerRangePropertyRoundTrips() {
-        BlockStateDefinition<String> crop = new BlockStateDefinition.Builder<String>("crop")
+        BlockStateDefinition<String> crop = new BlockStateDefinition.Builder<>("crop")
                 .add(IntegerRangeProperty.meta("age", 0, 7, 0xF, 0))
                 .create();
         assertEquals(8, crop.getStateCount());
         assertRoundTripAll(crop);
         for (int age = 0; age <= 7; age++) {
-            assertEquals(age, crop.getMetaFromState(crop.findState(Integer.valueOf(age))));
+            assertEquals(age, crop.getMetaFromState(crop.findState(age)));
         }
 
-        BlockStateDefinition<String> repeater = new BlockStateDefinition.Builder<String>("repeater")
+        BlockStateDefinition<String> repeater = new BlockStateDefinition.Builder<>("repeater")
                 .add(IntegerRangeProperty.meta("delay", 1, 4, 0xC, 2))
                 .create();
         assertEquals(4, repeater.getStateCount());
         assertRoundTripAll(repeater);
-        assertEquals(12, repeater.getMetaFromState(repeater.findState(Integer.valueOf(4))));
+        assertEquals(12, repeater.getMetaFromState(repeater.findState(4)));
     }
 
     @Test
@@ -130,22 +125,22 @@ public class BlockStateMetaRoundTripTest {
         // disjoint bit fields: color owns bits 0-1 (mask 0x3), delay owns bits 2-3 (mask 0xC)
         Property<?> color = MappedMetaProperty.of("color", Arrays.asList("white", "orange"), 0x3, 0, false);
         Property<?> delay = IntegerRangeProperty.meta("delay", 1, 4, 0xC, 2);
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("combined")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("combined")
                 .add(color, delay)
                 .create();
 
         assertEquals(8, def.getStateCount());
         assertRoundTripAll(def);
         // color=orange occupies bits 0-1 (value 1), delay=3 occupies bits 2-3 (raw 2 -> 8)
-        assertEquals(9, def.getMetaFromState(def.findState("orange", Integer.valueOf(3))));
-        assertSame(def.findState("orange", Integer.valueOf(3)), def.getStateFromMeta(9));
+        assertEquals(9, def.getMetaFromState(def.findState("orange", 3)));
+        assertSame(def.findState("orange", 3), def.getStateFromMeta(9));
     }
 
     @Test
     public void cartesianProductDefaultPathRoundTrips() {
         Property<String> a = Property.create("a", String.class, Arrays.asList("a0", "a1"));
         Property<String> b = Property.create("b", String.class, Arrays.asList("b0", "b1"));
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("plain")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("plain")
                 .add(a, b)
                 .create();
 
@@ -156,7 +151,7 @@ public class BlockStateMetaRoundTripTest {
 
     @Test
     public void singletonDefinitionEncodesToZero() {
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("stone").create();
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("stone").create();
         assertTrue(def.isSingletonState());
         assertEquals(0, def.getMetaFromState(def.any()));
         assertTrue(def.canEncode(def.any()));
@@ -166,7 +161,7 @@ public class BlockStateMetaRoundTripTest {
     public void dynamicPropertyAtItsFirstValueStillEncodes() {
         Property<?> variant = MappedMetaProperty.of("variant", Arrays.asList("oak", "spruce"), 0x7, 0, false);
         Property<Boolean> powered = BooleanProperty.create("powered");
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("dynamic")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("dynamic")
                 .add(variant, powered)
                 .dynamic(powered)
                 .create();

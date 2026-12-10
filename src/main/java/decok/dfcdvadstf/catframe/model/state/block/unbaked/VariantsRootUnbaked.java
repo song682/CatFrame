@@ -1,14 +1,7 @@
-package decok.dfcdvadstf.catframe.model.state.unbaked;
+package decok.dfcdvadstf.catframe.model.state.block.unbaked;
 
 import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
-import decok.dfcdvadstf.catframe.model.state.BlockState;
-import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
-import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
-import decok.dfcdvadstf.catframe.model.state.BlockstateView;
-import decok.dfcdvadstf.catframe.model.state.StateAddress;
-import decok.dfcdvadstf.catframe.model.state.VariantSelector;
+import decok.dfcdvadstf.catframe.model.state.block.*;
 
 import javax.annotation.Nullable;
 import java.util.IdentityHashMap;

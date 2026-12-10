@@ -1,7 +1,4 @@
-package decok.dfcdvadstf.catframe.model.render.api;
-
-import decok.dfcdvadstf.catframe.model.render.IModelRenderExtension;
-import decok.dfcdvadstf.catframe.model.render.ModelRenderRegistry;
+package decok.dfcdvadstf.catframe.model.render;
 
 /**
  * Model render extension registration facade — the <b>single external entry point</b>

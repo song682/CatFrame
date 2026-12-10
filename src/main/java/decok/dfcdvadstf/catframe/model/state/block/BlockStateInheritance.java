@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -6,8 +6,8 @@ import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.model.IBlockStateProvider;
 import decok.dfcdvadstf.catframe.model.ModelRegistry;
 import decok.dfcdvadstf.catframe.model.Models;
-import decok.dfcdvadstf.catframe.model.state.property.MetaBlockProperty;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.MetaBlockProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.Property;
 import net.minecraft.block.Block;
 
 import javax.annotation.Nullable;

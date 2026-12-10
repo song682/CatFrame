@@ -1,15 +1,11 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 import decok.dfcdvadstf.catframe.core.Direction;
 import decok.dfcdvadstf.catframe.model.IBlockStateProvider;
-import decok.dfcdvadstf.catframe.model.state.property.EnumMetaProperty;
-import decok.dfcdvadstf.catframe.model.state.property.EnumProperty;
-import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
-import decok.dfcdvadstf.catframe.model.state.property.StateDefinitions;
 import decok.dfcdvadstf.catframe.world.level.block.state.Half;
 import decok.dfcdvadstf.catframe.world.level.block.state.SlabType;
 import decok.dfcdvadstf.catframe.world.level.block.state.StairsShape;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.*;
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
@@ -38,23 +34,25 @@ public final class BlockPlacementResolvers {
     private BlockPlacementResolvers() {
     }
 
-    /**
-     * Computes the placed state from vanilla's post-{@code onBlockPlaced} metadata.
-     *
-     * @param base the state decoded from vanilla's placement metadata
-     * @param world the world being modified
-     * @param x block X coordinate
-     * @param y block Y coordinate
-     * @param z block Z coordinate
-     * @param side the clicked face (0-5)
-     * @param hitX hit X coordinate inside the clicked block
-     * @param hitY hit Y coordinate inside the clicked block
-     * @param hitZ hit Z coordinate inside the clicked block
-     * @param meta vanilla's post-placement metadata
-     * @return the state to write, or {@code null} to keep vanilla's metadata
-     */
     @FunctionalInterface
     public interface PlacementResolver {
+
+        /**
+         * Computes the placed state from vanilla's post-{@code onBlockPlaced} metadata.
+         *
+         * @param base the state decoded from vanilla's placement metadata
+         * @param world the world being modified
+         * @param x block X coordinate
+         * @param y block Y coordinate
+         * @param z block Z coordinate
+         * @param side the clicked face (0-5)
+         * @param hitX hit X coordinate inside the clicked block
+         * @param hitY hit Y coordinate inside the clicked block
+         * @param hitZ hit Z coordinate inside the clicked block
+         * @param meta vanilla's post-placement metadata
+         * @return the state to write, or {@code null} to keep vanilla's metadata
+         */
+
         BlockState resolve(BlockState base, World world, int x, int y, int z, int side,
                            float hitX, float hitY, float hitZ, int meta);
     }

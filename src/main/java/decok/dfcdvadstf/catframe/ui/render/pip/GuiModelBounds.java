@@ -1,7 +1,7 @@
 package decok.dfcdvadstf.catframe.ui.render.pip;
 
 import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 
 import javax.vecmath.Vector3d;
 import java.util.List;

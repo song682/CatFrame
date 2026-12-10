@@ -1,10 +1,10 @@
 package decok.dfcdvadstf.catframe.model;
 
 import decok.dfcdvadstf.catframe.model.render.RenderJsonItemModel;
+import decok.dfcdvadstf.catframe.model.state.item.ItemPropertyProvider;
+import decok.dfcdvadstf.catframe.model.state.item.ItemPropertyRegistry;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
-import decok.dfcdvadstf.catframe.model.state.property.ItemPropertyRegistry;
-import decok.dfcdvadstf.catframe.model.state.property.ItemPropertyProvider;
 
 import javax.annotation.Nullable;
 import java.util.Collections;

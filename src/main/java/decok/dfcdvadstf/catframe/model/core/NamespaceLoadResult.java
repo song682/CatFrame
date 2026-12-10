@@ -1,7 +1,7 @@
 package decok.dfcdvadstf.catframe.model.core;
 
 import decok.dfcdvadstf.catframe.model.VanillaModelManager;
-import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
+import decok.dfcdvadstf.catframe.model.state.block.BlockstateJson;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 
 import java.util.Map;

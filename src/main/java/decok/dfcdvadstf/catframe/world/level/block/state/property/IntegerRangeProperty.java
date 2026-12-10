@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state.property;
+package decok.dfcdvadstf.catframe.world.level.block.state.property;
 
 import java.util.ArrayList;
 import java.util.Collections;

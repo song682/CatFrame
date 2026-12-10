@@ -1,6 +1,6 @@
 package decok.dfcdvadstf.catframe.adapter.vanilla.model;
 
-import decok.dfcdvadstf.catframe.model.state.StateUpdateContext;
+import decok.dfcdvadstf.catframe.model.state.block.StateUpdateContext;
 import decok.dfcdvadstf.catframe.world.level.block.state.StairsShape;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockStairs;

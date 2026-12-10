@@ -6,12 +6,7 @@ import com.google.gson.JsonObject;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
-import decok.dfcdvadstf.catframe.resources.atlas.source.AtlasSource;
-import decok.dfcdvadstf.catframe.resources.atlas.source.DirectorySource;
-import decok.dfcdvadstf.catframe.resources.atlas.source.FilterSource;
-import decok.dfcdvadstf.catframe.resources.atlas.source.PalettedPermutationsSource;
-import decok.dfcdvadstf.catframe.resources.atlas.source.SingleSource;
-import decok.dfcdvadstf.catframe.resources.atlas.source.UnstitchSource;
+import decok.dfcdvadstf.catframe.resources.atlas.source.*;
 import net.minecraft.util.ResourceLocation;
 
 import java.io.IOException;

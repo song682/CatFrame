@@ -1,11 +1,10 @@
 package decok.dfcdvadstf.catframe.model.state.property;
 
 import decok.dfcdvadstf.catframe.core.Direction;
-import decok.dfcdvadstf.catframe.world.level.block.state.ComparatorMode;
-import decok.dfcdvadstf.catframe.world.level.block.state.DoorHingeSide;
-import decok.dfcdvadstf.catframe.world.level.block.state.DoubleBlockHalf;
-import decok.dfcdvadstf.catframe.world.level.block.state.SlabType;
-import decok.dfcdvadstf.catframe.world.level.block.state.StairsShape;
+import decok.dfcdvadstf.catframe.world.level.block.state.*;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.EnumMetaProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.EnumProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.Property;
 import org.junit.Test;
 
 import java.util.Arrays;

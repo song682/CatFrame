@@ -1,8 +1,10 @@
 package decok.dfcdvadstf.catframe.model.state;
 
-import decok.dfcdvadstf.catframe.model.state.property.IntegerRangeProperty;
-import decok.dfcdvadstf.catframe.model.state.property.MappedMetaProperty;
-import decok.dfcdvadstf.catframe.model.state.property.MetaBlockProperty;
+import decok.dfcdvadstf.catframe.model.state.block.BlockState;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.IntegerRangeProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.MappedMetaProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.MetaBlockProperty;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -49,7 +51,7 @@ public class BlockStateMetaConsistencyTest {
 
     @Test
     public void residentTableWinsOverAnInconsistentPropertyEncoder() {
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("broken")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("broken")
                 .add(new BrokenProperty())
                 .create();
 
@@ -67,7 +69,7 @@ public class BlockStateMetaConsistencyTest {
         MetaBlockProperty<String> color =
                 MappedMetaProperty.of("color", Arrays.asList("white", "orange", "black"), 0x7, 0, false);
         MetaBlockProperty<Integer> age = IntegerRangeProperty.meta("age", 0, 1, 0x8, 3);
-        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<String>("consistent")
+        BlockStateDefinition<String> def = new BlockStateDefinition.Builder<>("consistent")
                 .add(color, age)
                 .create();
 

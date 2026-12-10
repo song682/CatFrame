@@ -4,11 +4,7 @@ import com.google.gson.*;
 import decok.dfcdvadstf.catframe.CatFrame;
 
 import java.lang.reflect.Type;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public class ModelJson {
     public String parent;

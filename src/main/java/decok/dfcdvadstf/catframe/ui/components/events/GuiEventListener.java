@@ -3,8 +3,6 @@ package decok.dfcdvadstf.catframe.ui.components.events;
 import decok.dfcdvadstf.catframe.ui.components.TabOrderedElement;
 import decok.dfcdvadstf.catframe.ui.navigation.FocusNavigationEvent;
 import decok.dfcdvadstf.catframe.ui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.GuiScreen;
-import net.minecraft.client.gui.inventory.GuiContainer;
 
 import javax.annotation.Nullable;
 

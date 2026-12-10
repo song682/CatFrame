@@ -1,7 +1,7 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 import decok.dfcdvadstf.catframe.model.RenderDispatcher;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.Property;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;

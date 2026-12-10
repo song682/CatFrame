@@ -1,8 +1,8 @@
-package decok.dfcdvadstf.catframe.model.state.unbaked;
+package decok.dfcdvadstf.catframe.model.state.block.unbaked;
 
 import decok.dfcdvadstf.catframe.model.ParticleIconResolver;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModel;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 

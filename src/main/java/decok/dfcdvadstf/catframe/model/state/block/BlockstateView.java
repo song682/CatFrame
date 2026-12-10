@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 import javax.annotation.Nullable;
 import java.util.List;

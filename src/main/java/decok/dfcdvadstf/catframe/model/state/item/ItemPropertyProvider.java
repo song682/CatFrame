@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state.property;
+package decok.dfcdvadstf.catframe.model.state.item;
 
 import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
 import net.minecraft.item.ItemStack;

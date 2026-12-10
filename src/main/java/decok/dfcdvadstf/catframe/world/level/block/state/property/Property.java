@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state.property;
+package decok.dfcdvadstf.catframe.world.level.block.state.property;
 
 import decok.dfcdvadstf.catframe.model.state.block.BlockState;
 

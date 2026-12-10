@@ -2,14 +2,13 @@ package decok.dfcdvadstf.catframe.model;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
-import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
-import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
-import decok.dfcdvadstf.catframe.model.state.IMetadataBlockstateRedirect;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.model.state.block.BlockstateJson;
+import decok.dfcdvadstf.catframe.model.state.block.IMetadataBlockstateRedirect;
 import decok.dfcdvadstf.catframe.model.state.block.ResidentStateModel;
 import net.minecraft.block.Block;
 
 import javax.annotation.Nullable;
-import java.util.*;
 
 /**
  * {@link Models} registered block model spec (data holder).

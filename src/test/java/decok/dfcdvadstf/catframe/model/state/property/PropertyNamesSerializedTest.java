@@ -2,11 +2,12 @@ package decok.dfcdvadstf.catframe.model.state.property;
 
 import decok.dfcdvadstf.catframe.world.level.block.state.Half;
 import decok.dfcdvadstf.catframe.world.level.block.state.TorchFacing;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.BooleanProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.EnumMetaProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.Property;
 import org.junit.Test;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * Regression tests for {@link Property#getNames()} using the serialized codec domain.

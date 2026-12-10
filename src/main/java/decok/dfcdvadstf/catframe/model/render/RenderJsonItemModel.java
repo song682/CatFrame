@@ -1,7 +1,7 @@
 package decok.dfcdvadstf.catframe.model.render;
 
-import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
 import decok.dfcdvadstf.catframe.model.ModelRegistry;
+import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
 import decok.dfcdvadstf.catframe.model.render.extension.DisplayTransformExtension;
 import decok.dfcdvadstf.catframe.model.render.extension.special.IItemRenderSpecialProvider;
 import decok.dfcdvadstf.catframe.model.render.extension.special.SpecialRenderRegistry;
@@ -9,11 +9,7 @@ import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.RenderBlocks;
-import net.minecraft.client.renderer.entity.Render;
-import net.minecraft.client.renderer.entity.RenderManager;
-import net.minecraft.client.renderer.entity.RenderSkeleton;
-import net.minecraft.client.renderer.entity.RenderSnowMan;
-import net.minecraft.client.renderer.entity.RenderWitch;
+import net.minecraft.client.renderer.entity.*;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.item.EntityItem;

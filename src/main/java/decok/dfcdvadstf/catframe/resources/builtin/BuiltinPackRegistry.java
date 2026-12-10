@@ -3,11 +3,7 @@ package decok.dfcdvadstf.catframe.resources.builtin;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Registry of built-in resource packs. Deliberately free of Minecraft classes

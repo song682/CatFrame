@@ -1,16 +1,7 @@
-package decok.dfcdvadstf.catframe.model.state.unbaked;
+package decok.dfcdvadstf.catframe.model.state.block.unbaked;
 
 import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
-import decok.dfcdvadstf.catframe.model.state.block.BlockState;
-import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
-import decok.dfcdvadstf.catframe.model.state.block.BlockStateModel;
-import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
-import decok.dfcdvadstf.catframe.model.state.block.BlockstateJson;
-import decok.dfcdvadstf.catframe.model.state.block.BlockstateRepair;
-import decok.dfcdvadstf.catframe.model.state.block.StateAddress;
-import decok.dfcdvadstf.catframe.model.state.block.unbaked.BlockstateUnbaked;
-import decok.dfcdvadstf.catframe.model.state.block.unbaked.MultipartRootUnbaked;
-import decok.dfcdvadstf.catframe.model.state.block.unbaked.VariantsRootUnbaked;
+import decok.dfcdvadstf.catframe.model.state.block.*;
 import decok.dfcdvadstf.catframe.world.level.block.state.property.BooleanProperty;
 import org.junit.Test;
 
@@ -18,13 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNotSame;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * Verification for the merge-level memo owned by the blockstate roots

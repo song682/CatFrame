@@ -1,19 +1,14 @@
 package decok.dfcdvadstf.catframe.model.state;
 
-import decok.dfcdvadstf.catframe.model.state.property.BooleanProperty;
-import decok.dfcdvadstf.catframe.model.state.property.Property;
+import decok.dfcdvadstf.catframe.model.state.block.BlockState;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.BooleanProperty;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.Property;
 import org.junit.Test;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 /**
  * Verification for {@link BlockStateDefinition#stateIndexOf(Map)} — the discrete "joinCode"
@@ -49,7 +44,7 @@ public class BlockStateDefinitionStateIndexTest {
     private static Map<String, String> props(int mask) {
         Map<String, String> props = new HashMap<>();
         for (int i = 0; i < PANE_PROPS.size(); i++) {
-            props.put(PANE_PROPS.get(i), ((mask >> i) & 1) == 1 ? "true" : "false");
+            props.put(PANE_PROPS.get(i), Boolean.toString(((mask >> i) & 1) == 1));
         }
         return props;
     }

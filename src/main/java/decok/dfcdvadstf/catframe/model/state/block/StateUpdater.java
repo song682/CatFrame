@@ -1,4 +1,4 @@
-package decok.dfcdvadstf.catframe.model.state;
+package decok.dfcdvadstf.catframe.model.state.block;
 
 /**
  * Typed state updater — the render-time second phase of the blockstate pipeline, aligned with

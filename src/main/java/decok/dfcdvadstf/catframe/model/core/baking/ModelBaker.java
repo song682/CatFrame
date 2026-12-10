@@ -6,25 +6,29 @@ import decok.dfcdvadstf.catframe.model.VanillaTextureTracker;
 import decok.dfcdvadstf.catframe.model.core.ModelJson;
 import decok.dfcdvadstf.catframe.model.core.ModelResolver;
 import decok.dfcdvadstf.catframe.model.core.TextureSlots;
+import decok.dfcdvadstf.catframe.model.core.baking.JsonModelBake.BakedQuad;
 import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 import net.minecraft.util.IIcon;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Baking facade. Counterpart of {@code ModelBaker} in 26.1.2.
  * <p>
  * Encapsulates the full pipeline from model path to baked result:
- * {@code modelPath → ModelResolver.resolve() → UnbakedModel → TextureSlots → bake()}
+ * {@code modelPath → ModelResolver.resolve() → UnbakedModel → UnbakedGeometry → BlockStateModelPart}.
  * <p>
  * <h3>Responsibilities</h3>
  * <ul>
- *   <li>Provides baking entry points at two granularities (path / resolved JSON)</li>
- *   <li>Coordinates between {@link TextureSlots#fromModel} and {@link ModelJsonUnbakedAdapter#bake}</li>
+ *   <li>Provides baking entry points for model paths, resolved JSON and arbitrary {@link UnbakedModel}s</li>
+ *   <li>Delegates geometry construction to {@link UnbakedGeometry}</li>
+ *   <li>Applies model-level lighting, display transforms and the particle slot</li>
  * </ul>
- *
- * <p>Caching responsibility is already handled by {@link BakedModelCache} (StampedLock + LRU lazy baking).
+ * <p>
+ * Caching responsibility is already handled by {@link BakedModelCache} (StampedLock + LRU lazy baking).
  * This class no longer maintains an internal cache; it serves purely as the baking pipeline facade.
  */
 public class ModelBaker {
@@ -54,7 +58,7 @@ public class ModelBaker {
     /**
      * Bakes a model path into a {@link BlockStateModelPart} (single path-level entry point).
      * <p>
-     * Full pipeline: {@code modelPath → ModelResolver.resolve() → ModelJsonUnbakedAdapter → TextureSlots → bake()}
+     * Full pipeline: {@code modelPath → ModelResolver.resolve() → ModelJsonUnbakedAdapter → TextureSlots → bake()}.
      * <p>
      * Follows the instantiation-closure pattern of the modern {@code MaterialBaker}: each bake uses
      * the caller-supplied iconMap (instead of a global static field), avoiding race-condition
@@ -75,14 +79,12 @@ public class ModelBaker {
                                             boolean uvlock, @Nullable Map<String, IIcon> iconMap) {
         if (modelPath == null) return null;
 
-        // 1. Resolve the JSON
         ModelJson resolved = ModelResolver.resolve(modelPath);
         if (resolved == null) {
             CatFrame.logger.warn("[ModelBaker] ModelResolver.resolve('{}') returned null", modelPath);
             return null;
         }
 
-        // 2. Delegate to the resolved overload
         return bake(resolved, rotationX, rotationY, rotationZ, modelPath, iconMap, uvlock);
     }
 
@@ -96,13 +98,6 @@ public class ModelBaker {
 
     /**
      * Bakes from a resolved {@link ModelJson}, tagged with the model path (uses the current stitch cycle's iconMap).
-     *
-     * @param resolved  the resolved model
-     * @param rotationX X-axis rotation angle
-     * @param rotationY Y-axis rotation angle
-     * @param rotationZ Z-axis rotation angle
-     * @param modelPath model path (used for logging and identification)
-     * @return the baked render part
      */
     @Nullable
     public static BlockStateModelPart bake(ModelJson resolved, float rotationX, float rotationY, float rotationZ, String modelPath) {
@@ -111,16 +106,6 @@ public class ModelBaker {
 
     /**
      * Bakes from a resolved {@link ModelJson} with an explicitly specified iconMap.
-     * <p>
-     * Follows the instantiation-closure pattern of the modern {@code MaterialBaker}.
-     *
-     * @param resolved  the resolved model
-     * @param rotationX X-axis rotation angle
-     * @param rotationY Y-axis rotation angle
-     * @param rotationZ Z-axis rotation angle
-     * @param modelPath model path (used for logging and identification)
-     * @param iconMap   IIcon map for the current stitch cycle
-     * @return the baked render part
      */
     @Nullable
     public static BlockStateModelPart bake(ModelJson resolved, float rotationX, float rotationY, float rotationZ,
@@ -130,18 +115,6 @@ public class ModelBaker {
 
     /**
      * Bakes from a resolved {@link ModelJson} with an explicitly specified iconMap and blockstate UV-lock.
-     * <p>
-     * When {@code uvlock} is true the geometry rotation keeps the texture locked to the world axes
-     * (see {@link ModelJsonUnbakedAdapter#bake(TextureSlots, float, float, float, boolean)}).
-     *
-     * @param resolved  the resolved model
-     * @param rotationX X-axis rotation angle
-     * @param rotationY Y-axis rotation angle
-     * @param rotationZ Z-axis rotation angle
-     * @param modelPath model path (used for logging and identification)
-     * @param iconMap   IIcon map for the current stitch cycle
-     * @param uvlock    whether to lock UVs to world axes under rotation
-     * @return the baked render part
      */
     @Nullable
     public static BlockStateModelPart bake(ModelJson resolved, float rotationX, float rotationY, float rotationZ,
@@ -154,14 +127,64 @@ public class ModelBaker {
             }
         }
 
-        // 1. Build the UnbakedModel adapter
-        UnbakedModel unbaked = new ModelJsonUnbakedAdapter(resolved, modelPath);
-
-        // 2. Build TextureSlots (using the caller-supplied iconMap rather than the global static one)
-        TextureSlots textures = TextureSlots.fromModel(resolved, iconMap, null);
-
-        // 3. Bake
-        return unbaked.bake(textures, rotationX, rotationY, rotationZ, uvlock);
+        UnbakedModel unbaked = new ModelJsonUnbakedAdapter(resolved);
+        TextureSlots textures = TextureSlots.fromData(unbaked.textureSlots(), iconMap, null);
+        return bake(unbaked, textures, new ModelState(rotationX, rotationY, rotationZ, uvlock), modelPath);
     }
 
+    /**
+     * Bakes any {@link UnbakedModel} implementation. Geometry is delegated to its
+     * {@link UnbakedModel#geometry() geometry}; model-level metadata is applied here so alternate
+     * model implementations do not need to duplicate the assembly pipeline.
+     *
+     * @param unbaked  the unbaked model
+     * @param textures resolved texture slots for this bake cycle
+     * @param state    blockstate rotation and UV-lock state
+     * @return the assembled render part, or null when the model is null
+     */
+    @Nullable
+    public static BlockStateModelPart bake(UnbakedModel unbaked, TextureSlots textures, ModelState state) {
+        return bake(unbaked, textures, state, "unbaked");
+    }
+
+    /**
+     * Same as {@link #bake(UnbakedModel, TextureSlots, ModelState)}, with a diagnostic name passed
+     * through to geometry implementations.
+     */
+    @Nullable
+    public static BlockStateModelPart bake(UnbakedModel unbaked, TextureSlots textures, ModelState state,
+                                           @Nullable String name) {
+        if (unbaked == null) return null;
+
+        UnbakedGeometry geometry = unbaked.geometry();
+        List<BakedQuad> quads = geometry == null
+                ? Collections.<BakedQuad>emptyList()
+                : geometry.bake(textures, DEFAULT_CONTEXT, state, name == null ? "unbaked" : name);
+        if (quads == null) {
+            quads = Collections.emptyList();
+        }
+
+        UnbakedModel.GuiLight guiLight = unbaked.guiLight();
+        if (guiLight != null) {
+            for (BakedQuad quad : quads) {
+                quad.guiLight = guiLight.getName();
+            }
+        }
+
+        Boolean ambientOcclusion = unbaked.ambientOcclusion();
+        if (ambientOcclusion != null) {
+            for (BakedQuad quad : quads) {
+                if (quad.ambientOcclusion == null) {
+                    quad.ambientOcclusion = ambientOcclusion;
+                }
+            }
+        }
+
+        for (BakedQuad quad : quads) {
+            quad.blockAtlas = TextureSlots.isBlockAtlas(quad.icon);
+        }
+
+        IIcon particleIcon = textures.getIcon(UnbakedModel.PARTICLE_TEXTURE_REFERENCE);
+        return BlockStateModelPart.fromQuads(quads, unbaked.transforms(), particleIcon);
+    }
 }

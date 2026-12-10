@@ -753,7 +753,7 @@ public class JsonModelBake {
 
         /**
          * Atlas ownership flag (mirroring how 26.1.2 {@code BakedQuad.MaterialInfo} picks a RenderType by
-         * {@code sprite.atlasLocation()}): written during baking by the {@code ModelJsonUnbakedAdapter} post-scan and
+         * {@code sprite.atlasLocation()}): written during baking by the {@code ModelBaker} post-scan and
          * used at render time to choose the atlas to bind.
          * true = blocks atlas (default, consistent with the missingno/null icon fallback), false = items atlas.
          */

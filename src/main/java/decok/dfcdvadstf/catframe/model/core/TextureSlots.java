@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.util.IIcon;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -30,11 +31,35 @@ import java.util.Map;
  * <h3>Differences from 26.1.2</h3>
  * <ul>
  *   <li>26.1.2 uses Material/Material.Reference for type-safe refs; here simplified to String → IIcon</li>
- *   <li>No TextureSlots.Data/Resolver layering; static factory methods provided directly</li>
+ *   <li>No full Resolver layering; {@link Data} carries unresolved string slots and the static factories resolve them</li>
  * </ul>
  * </p>
  */
 public class TextureSlots {
+
+    /**
+     * Unresolved texture-slot data carried by an {@link decok.dfcdvadstf.catframe.model.core.baking.UnbakedModel}.
+     * CatFrame stores the 1.7.10-compatible String form instead of 26.1.2's Material references.
+     */
+    public static final class Data {
+        public static final Data EMPTY = new Data(Collections.<String, String>emptyMap());
+
+        private final Map<String, String> textures;
+
+        public Data(@Nullable Map<String, String> textures) {
+            this.textures = textures == null || textures.isEmpty()
+                    ? Collections.<String, String>emptyMap()
+                    : Collections.unmodifiableMap(new LinkedHashMap<>(textures));
+        }
+
+        public Map<String, String> textures() {
+            return textures;
+        }
+
+        public boolean isEmpty() {
+            return textures.isEmpty();
+        }
+    }
 
     private final Map<String, IIcon> resolvedIcons;
 
@@ -59,6 +84,15 @@ public class TextureSlots {
     public static TextureSlots fromModel(ModelJson model,
                                           @Nullable Map<String, IIcon> globalIconMap,
                                           @Nullable TextureSlots parentOverride) {
+        return fromData(new Data(model.textures), globalIconMap, parentOverride);
+    }
+
+    /**
+     * Builds resolved texture slots from the data exposed by an unbaked model.
+     */
+    public static TextureSlots fromData(Data data,
+                                        @Nullable Map<String, IIcon> globalIconMap,
+                                        @Nullable TextureSlots parentOverride) {
         Map<String, IIcon> result = new LinkedHashMap<>();
 
         // 1. Inherit parent's textures first
@@ -67,8 +101,8 @@ public class TextureSlots {
         }
 
         // 2. Child model's textures override parent's
-        if (model.textures != null) {
-            for (Map.Entry<String, String> entry : model.textures.entrySet()) {
+        if (data != null && !data.isEmpty()) {
+            for (Map.Entry<String, String> entry : data.textures().entrySet()) {
                 String key = entry.getKey();
                 String value = entry.getValue();
 
@@ -90,6 +124,10 @@ public class TextureSlots {
         }
 
         return new TextureSlots(result);
+    }
+
+    public static TextureSlots empty() {
+        return new TextureSlots(Collections.<String, IIcon>emptyMap());
     }
 
     // ==================== Query ====================

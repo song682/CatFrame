@@ -1,6 +1,6 @@
 package decok.dfcdvadstf.catframe.model.state.property;
 
-import decok.dfcdvadstf.catframe.model.state.BlockState;
+import decok.dfcdvadstf.catframe.model.state.block.BlockState;
 
 import java.util.*;
 

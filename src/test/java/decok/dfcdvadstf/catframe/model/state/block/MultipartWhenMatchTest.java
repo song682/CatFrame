@@ -1,5 +1,6 @@
 package decok.dfcdvadstf.catframe.model.state;
 
+import decok.dfcdvadstf.catframe.model.state.block.BlockstateJson;
 import org.junit.Test;
 
 import java.util.ArrayList;

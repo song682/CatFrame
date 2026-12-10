@@ -1,14 +1,17 @@
 package decok.dfcdvadstf.catframe.model.state.unbaked;
 
 import decok.dfcdvadstf.catframe.model.core.baking.BakingContext;
-import decok.dfcdvadstf.catframe.model.state.BlockState;
-import decok.dfcdvadstf.catframe.model.state.BlockStateDefinition;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModel;
-import decok.dfcdvadstf.catframe.model.state.BlockStateModelPart;
-import decok.dfcdvadstf.catframe.model.state.BlockstateJson;
-import decok.dfcdvadstf.catframe.model.state.BlockstateRepair;
-import decok.dfcdvadstf.catframe.model.state.StateAddress;
-import decok.dfcdvadstf.catframe.model.state.property.BooleanProperty;
+import decok.dfcdvadstf.catframe.model.state.block.BlockState;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModel;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
+import decok.dfcdvadstf.catframe.model.state.block.BlockstateJson;
+import decok.dfcdvadstf.catframe.model.state.block.BlockstateRepair;
+import decok.dfcdvadstf.catframe.model.state.block.StateAddress;
+import decok.dfcdvadstf.catframe.model.state.block.unbaked.BlockstateUnbaked;
+import decok.dfcdvadstf.catframe.model.state.block.unbaked.MultipartRootUnbaked;
+import decok.dfcdvadstf.catframe.model.state.block.unbaked.VariantsRootUnbaked;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.BooleanProperty;
 import org.junit.Test;
 
 import java.util.ArrayList;

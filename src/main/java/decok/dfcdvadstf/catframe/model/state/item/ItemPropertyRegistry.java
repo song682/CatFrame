@@ -136,7 +136,7 @@ public class ItemPropertyRegistry {
 
         register(Keys.USING_ITEM, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player != null && player.isUsingItem()) {
                 ItemStack using = player.getItemInUse();
                 return using != null && using == stack;
@@ -156,7 +156,7 @@ public class ItemPropertyRegistry {
 
         register(Keys.SELECTED, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player == null) return Boolean.FALSE;
             ItemStack held = player.inventory.getCurrentItem();
             return held != null && held == stack;
@@ -164,7 +164,7 @@ public class ItemPropertyRegistry {
 
         register(Keys.CARRIED, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player == null) return Boolean.FALSE;
             ItemStack carried = player.inventory.getItemStack();
             return carried != null && carried == stack;
@@ -189,14 +189,14 @@ public class ItemPropertyRegistry {
 
         register(Keys.EXTENDED_VIEW, (stack, phase) -> {
             // Shift + GUI rendering
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player == null) return Boolean.FALSE;
             return player.isSneaking() && phase == RenderPhase.ITEM_GUI;
         });
 
         register(Keys.FISHING_ROD_CAST, (stack, phase) -> {
             if (stack == null) return Boolean.FALSE;
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player == null) return Boolean.FALSE;
             // 1.7.10: check the player's hook entity; also guard isDead because some
             // hook self-removal paths (out of range / item switch) kill the entity
@@ -211,7 +211,7 @@ public class ItemPropertyRegistry {
             if (stack == null) return Boolean.FALSE;
             Minecraft mc = Minecraft.getMinecraft();
             if (mc == null || mc.renderViewEntity == null) return Boolean.FALSE;
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             return player != null && mc.renderViewEntity == player;
         });
 
@@ -241,7 +241,7 @@ public class ItemPropertyRegistry {
 
         register(Keys.USE_DURATION, (stack, phase) -> {
             if (stack == null) return 0;
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player == null || !player.isUsingItem()) return 0;
             ItemStack using = player.getItemInUse();
             if (using == null || using != stack) return 0;
@@ -250,7 +250,7 @@ public class ItemPropertyRegistry {
 
         register(Keys.USE_CYCLE, (stack, phase) -> {
             if (stack == null) return 0;
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player == null || !player.isUsingItem()) return 0;
             ItemStack using = player.getItemInUse();
             if (using == null || using != stack) return 0;
@@ -327,7 +327,7 @@ public class ItemPropertyRegistry {
         });
 
         register(Keys.CONTEXT_ENTITY_TYPE, (stack, phase) -> {
-            EntityPlayer player = ItemProperties.getPlayerSafe();
+            EntityPlayer player = Minecraft.getMinecraft().thePlayer;
             if (player == null) return "unknown";
             return player.getCommandSenderName();
         });

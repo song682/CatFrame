@@ -1,6 +1,8 @@
 package decok.dfcdvadstf.catframe.model.state;
 
-import decok.dfcdvadstf.catframe.model.state.property.StateDefinitions;
+import decok.dfcdvadstf.catframe.model.state.block.BlockPlacementResolvers;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateDefinition;
+import decok.dfcdvadstf.catframe.world.level.block.state.property.StateDefinitions;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import org.junit.Test;

@@ -1,6 +1,7 @@
 package decok.dfcdvadstf.catframe.model.state.property;
 
 import decok.dfcdvadstf.catframe.model.render.api.RenderPhase;
+import decok.dfcdvadstf.catframe.model.state.item.ItemPropertyProvider;
 import net.minecraft.item.ItemStack;
 
 import java.util.Collection;

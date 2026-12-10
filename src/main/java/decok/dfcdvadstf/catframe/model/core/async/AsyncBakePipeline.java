@@ -28,11 +28,11 @@ import java.util.function.Consumer;
  * Architecture (Fork-Join pattern, replacing the original Akka Actor Per-Stage):
  * <pre>
  *   triggerBakeBlocking()
- *   ├── collect all model paths to bake (collectModelPaths)
+ *   ├── collect model paths for the requested bake scope
  *   ├── topological sort (ModelResolver.topologicalSort)
  *   ├── generate BakeTasks (each model × common rotation combinations)
  *   ├── submit each task as a ListenableFuture (RenderExecutors shared pool runs BakingCore.bake in parallel)
- *   └── Futures.allAsList + FutureCallback → bulkPut into BakedModelCache on completion
+ *   └── return an unpublished result snapshot; the reload coordinator publishes it once
  * </pre>
  * <p>
  * Triggered in {@link VanillaTextureTracker#onTextureStitchPost}, at which point the iconMap has
@@ -75,63 +75,95 @@ public class AsyncBakePipeline {
         }
     }
 
+    /** Selects which dependency lane is prepared during the current atlas stage. */
+    public enum BakeScope {
+        BLOCKS,
+        ITEMS,
+        ALL
+    }
+
+    /** Unpublished result of one bounded bake round. */
+    public static final class BakeRound {
+        private final Map<String, BlockStateModelPart> results;
+        private final boolean complete;
+        private final long elapsedMillis;
+        private final int taskCount;
+
+        private BakeRound(Map<String, BlockStateModelPart> results, boolean complete,
+                          long elapsedMillis, int taskCount) {
+            this.results = Collections.unmodifiableMap(new HashMap<>(results));
+            this.complete = complete;
+            this.elapsedMillis = elapsedMillis;
+            this.taskCount = taskCount;
+        }
+
+        public Map<String, BlockStateModelPart> getResults() {
+            return results;
+        }
+
+        public boolean isComplete() {
+            return complete;
+        }
+
+        public long getElapsedMillis() {
+            return elapsedMillis;
+        }
+
+        public int getTaskCount() {
+            return taskCount;
+        }
+    }
+
     // ==================== Public API ====================
 
-    /**
-     * Barrier wait timeout (seconds). Parallel baking of thousands of models is usually far faster
-     * than this; the timeout is only a safety valve against hanging forever, after which it degrades
-     * to {@link BakedModelCache} lazy baking.
-     */
+    /** Barrier wait timeout (seconds); incomplete rounds are cancelled and never published. */
     private static final long BAKE_BARRIER_TIMEOUT_SECONDS = 60L;
 
     /**
-     * Triggers pre-baking and blocks until everything is complete ("async prepare, sync switch").
-     * <p>
-     * Matches modern Minecraft {@code ModelManager.reload()} with its
-     * {@code preparationBarrier::wait} + {@code apply()}: baking still runs <b>in parallel</b> on
-     * the background thread pool (async preparation), but this method blocks the calling thread
-     * (the stitch main thread) until every model is baked and <b>synchronously</b> loads the results
-     * into {@link BakedModelCache} (sync switch), guaranteeing that after it returns the render
-     * system always reads already-baked {@link BlockStateModelPart}s with zero on-the-fly baking at
-     * runtime.
-     * <p>
-     * The first-frame lazy baking of {@link BakedModelCache} is thereby reduced to a rarely triggered
-     * safety net (covering only model/rotation combinations outside the pre-baked set, or acting as
-     * a fallback after a barrier timeout).
-     * <p>
-     * Note: {@link BakingCore#bake} is a pure function that does not depend on the GL context and is
-     * safe to execute on a background thread, so blocking the main thread to wait cannot deadlock.
+     * Prepares one atlas stage and blocks until its bounded bake round finishes.
+     * Results remain local and unpublished; timeout/interruption cancels the tasks and returns
+     * an incomplete round, so an old round can never mutate the live cache later.
      *
-     * @param iconMap the IIcon map for the current stitch cycle
+     * @param iconMap immutable IIcon snapshot for the current reload
+     * @param scope block or item dependency lane to prepare
+     * @return the unpublished result snapshot
      */
-    public static void triggerBakeBlocking(@Nullable final Map<String, IIcon> iconMap) {
-        // ===== 1-2. Collect model paths, topological sort, expand to rotation tasks =====
-        final Plan plan = plan(iconMap);
-        if (plan == null) return;
+    public static BakeRound triggerBakeBlocking(@Nullable final Map<String, IIcon> iconMap,
+                                                final BakeScope scope) {
+        final Map<String, IIcon> icons = iconMap != null
+                ? Collections.unmodifiableMap(new HashMap<>(iconMap))
+                : Collections.<String, IIcon>emptyMap();
+        final Plan plan = plan(icons, scope);
+        if (plan == null) {
+            return new BakeRound(Collections.<String, BlockStateModelPart>emptyMap(), true, 0L, 0);
+        }
         final int totalTasks = plan.tasks.size();
 
-        // ===== 3. Two-level progress reporter =====
         final BakeProgressReporter progress = new BakeProgressReporter();
         progress.begin(3); // 3 phases: search blocks, search items, baking
         progress.stepPhase("Searching BlockState Models");
         progress.stepPhase("Searching Item Models");
         progress.beginBaking(totalTasks);
 
-        // ===== 4. Submit all bake tasks to the thread pool (each completion feeds the reporter) =====
-        List<ListenableFuture<BakeResult>> futures = submitTasks(plan.tasks, progress::reportBakeComplete);
-
-        // ===== 5. Main thread polls progress =====
+        final List<ListenableFuture<BakeResult>> futures =
+                submitTasks(plan.tasks, progress::reportBakeComplete);
+        ListenableFuture<List<BakeResult>> allFuture = Futures.allAsList(futures);
         long deadline = System.nanoTime() + BAKE_BARRIER_TIMEOUT_SECONDS * 1_000_000_000L;
         while (!progress.pollAndStep()) {
             if (System.nanoTime() > deadline) {
-                CatFrame.logger.warn("[AsyncBake] progress timed out after {}s ({}/{} done)",
-                        BAKE_BARRIER_TIMEOUT_SECONDS, progress.getDetailStepped(), progress.getDetailTotal());
+                CatFrame.logger.warn("[AsyncBake] {} progress timed out after {}s ({}/{} done)",
+                        scope, BAKE_BARRIER_TIMEOUT_SECONDS,
+                        progress.getDetailStepped(), progress.getDetailTotal());
                 progress.finishForcefully("timeout");
+                cancelAll(futures, allFuture);
                 break;
             }
-            try { Thread.sleep(5); } catch (InterruptedException e) {
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 progress.finishForcefully("interrupted");
+                cancelAll(futures, allFuture);
                 break;
             }
         }
@@ -139,32 +171,33 @@ public class AsyncBakePipeline {
             progress.finish();
         }
 
-        // ===== 6. Collect results and load them into the cache =====
-        ListenableFuture<List<BakeResult>> allFuture = Futures.allAsList(futures);
         try {
             List<BakeResult> results = allFuture.get(5, TimeUnit.SECONDS);
-            applyResults(results, plan.startTime);
-            CatFrame.logger.info("[AsyncBake] barrier complete (blocking) | iconMap.size={}",
-                    iconMap != null ? iconMap.size() : 0);
+            Map<String, BlockStateModelPart> resultMap = collectResults(results);
+            long elapsed = (System.nanoTime() - plan.startTime) / 1_000_000;
+            CatFrame.logger.info("[AsyncBake] {} round prepared: {} models in {}ms (unpublished)",
+                    scope, resultMap.size(), elapsed);
+            return new BakeRound(resultMap, true, elapsed, totalTasks);
         } catch (TimeoutException te) {
-            CatFrame.logger.warn("[AsyncBake] result collection timed out; falling back to lazy baking");
-            Futures.addCallback(allFuture, new FutureCallback<List<BakeResult>>() {
-                @Override
-                public void onSuccess(List<BakeResult> results) {
-                    applyResults(results, plan.startTime);
-                }
-
-                @Override
-                public void onFailure(Throwable t) {
-                    CatFrame.logger.error("[AsyncBake] deferred pipeline failed: {}", t.getMessage(), t);
-                }
-            });
+            CatFrame.logger.warn("[AsyncBake] {} result collection timed out; discarding round", scope);
+            cancelAll(futures, allFuture);
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            CatFrame.logger.warn("[AsyncBake] barrier interrupted; falling back to lazy baking");
+            CatFrame.logger.warn("[AsyncBake] {} barrier interrupted; discarding round", scope);
+            cancelAll(futures, allFuture);
         } catch (ExecutionException ee) {
-            CatFrame.logger.error("[AsyncBake] barrier failed: {}", ee.getMessage(), ee);
+            CatFrame.logger.error("[AsyncBake] {} barrier failed: {}", scope, ee.getMessage(), ee);
         }
+        return new BakeRound(Collections.<String, BlockStateModelPart>emptyMap(), false,
+                (System.nanoTime() - plan.startTime) / 1_000_000, totalTasks);
+    }
+
+    private static void cancelAll(List<ListenableFuture<BakeResult>> futures,
+                                  ListenableFuture<List<BakeResult>> allFuture) {
+        for (ListenableFuture<?> future : futures) {
+            future.cancel(true);
+        }
+        allFuture.cancel(true);
     }
 
     /**
@@ -188,10 +221,15 @@ public class AsyncBakePipeline {
      * @return the planned tasks, or {@code null} when there is nothing to bake
      */
     @Nullable
-    private static Plan plan(@Nullable Map<String, IIcon> iconMap) {
-        // 1. Collect all model paths to bake
-        Set<String> modelPaths = new LinkedHashSet<>(collectBlockModelPaths());
-        modelPaths.addAll(collectItemModelPaths());
+    private static Plan plan(@Nullable Map<String, IIcon> iconMap, BakeScope scope) {
+        // 1. Collect only the dependency lane owned by the completed atlas.
+        Set<String> modelPaths = new LinkedHashSet<>();
+        if (scope == BakeScope.BLOCKS || scope == BakeScope.ALL) {
+            modelPaths.addAll(collectBlockModelPaths());
+        }
+        if (scope == BakeScope.ITEMS || scope == BakeScope.ALL) {
+            modelPaths.addAll(collectItemModelPaths());
+        }
         if (modelPaths.isEmpty()) {
             CatFrame.logger.info("[AsyncBake] no models to bake, skip");
             return null;
@@ -203,8 +241,8 @@ public class AsyncBakePipeline {
         // 3. Generate bake tasks (each model × common rotation combinations)
         List<BakeTask> tasks = generateTasks(sorted, iconMap);
 
-        CatFrame.logger.info("[AsyncBake] dispatching {} bake tasks for {} models",
-                tasks.size(), modelPaths.size());
+        CatFrame.logger.info("[AsyncBake] dispatching {} {} bake tasks for {} models",
+                tasks.size(), scope, modelPaths.size());
 
         return new Plan(tasks, System.nanoTime());
     }
@@ -233,8 +271,7 @@ public class AsyncBakePipeline {
                     } catch (Throwable t) {
                         // [FIX] Per-task isolation: a single model throwing must not fail the
                         //     fail-fast aggregate and discard the whole round (item models would
-                        //     vanish). A failed model yields a null part; applyResults skips it
-                        //     and the render path lazily retries it.
+                        //     vanish). A failed model yields a null part; the render path lazily retries it.
                         CatFrame.logger.error("[AsyncBake] bake task failed for '{}' @{}@{}@{}: {}",
                                 task.modelPath, task.rotX, task.rotY, task.rotZ, t.toString());
                         part = null;
@@ -259,21 +296,15 @@ public class AsyncBakePipeline {
         return futures;
     }
 
-    /**
-     * Bulk-loads bake results into {@link BakedModelCache}. Shared by the barrier's synchronous
-     * apply and the deferred callback used after a collection timeout.
-     */
-    private static void applyResults(List<BakeResult> results, long startTime) {
-        long elapsed = (System.nanoTime() - startTime) / 1_000_000;
+    /** Converts completed task results into an unpublished map. */
+    private static Map<String, BlockStateModelPart> collectResults(List<BakeResult> results) {
         Map<String, BlockStateModelPart> resultMap = new HashMap<>();
         for (BakeResult r : results) {
             if (r != null && r.part != null) {
                 resultMap.put(r.cacheKey, r.part);
             }
         }
-        BakedModelCache.INSTANCE.bulkPut(resultMap);
-        CatFrame.logger.info("[AsyncBake] complete: {} models baked in {}ms (cache size: {})",
-                resultMap.size(), elapsed, BakedModelCache.INSTANCE.size());
+        return resultMap;
     }
 
     // ==================== Internal: task collection and generation ====================

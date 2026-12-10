@@ -8,13 +8,16 @@ import decok.dfcdvadstf.catframe.model.core.ModelJson;
 import decok.dfcdvadstf.catframe.model.core.ModelResolver;
 import decok.dfcdvadstf.catframe.model.core.async.AsyncBakePipeline;
 import decok.dfcdvadstf.catframe.model.state.block.BlockstateJson;
+import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 import decok.dfcdvadstf.catframe.model.state.block.unbaked.BlockstateUnbaked;
+import decok.dfcdvadstf.catframe.model.state.item.ItemStateNode;
 import decok.dfcdvadstf.catframe.utils.ResourceIds;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.util.IIcon;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -77,6 +80,11 @@ public class VanillaTextureTracker {
     static final Set<String> registeredBlockKeys = new LinkedHashSet<>();
     static final Set<String> registeredItemKeys = new LinkedHashSet<>();
 
+    /** Results prepared by the block-atlas stage and published after the item atlas is ready. */
+    private static final Map<String, BlockStateModelPart> stagedBakes = new HashMap<>();
+    @Nullable
+    private static BakedModelCache.ReloadToken reloadToken;
+
     static void collectTexturesFromBlockstate(@Nonnull BlockstateJson bs) {
         // Dependency walk goes through the unbaked layer's root, so the set of model paths is the
         // same set a bake would touch.
@@ -112,6 +120,54 @@ public class VanillaTextureTracker {
                 }
             }
         }
+    }
+
+    /**
+     * Rebuilds texture registration sets from the effective resource-pack data before stitching.
+     * This picks up newly referenced textures and drops references removed by a pack override.
+     */
+    public static void recollectTextures() {
+        pendingTextures.clear();
+        pendingItemTextures.clear();
+        for (Map<String, BlockstateJson> namespaceStates : ModelManagerDataLoader.loadedBlockstates.values()) {
+            for (BlockstateJson bs : namespaceStates.values()) {
+                collectTexturesFromBlockstate(bs);
+            }
+        }
+        for (Map.Entry<String, Map<String, ItemStateNode>> nsEntry :
+                ModelManagerDataLoader.loadedItemStates.entrySet()) {
+            for (ItemStateNode root : nsEntry.getValue().values()) {
+                Set<String> modelPaths = new LinkedHashSet<>();
+                root.collectModelPaths(modelPaths);
+                for (String modelPath : modelPaths) {
+                    collectTexturesFromModel(qualify(modelPath, nsEntry.getKey()), true);
+                }
+            }
+        }
+        for (Map.Entry<String, VanillaModelManager.ModelMappings> entry :
+                ModelManagerDataLoader.loadedMappings.entrySet()) {
+            VanillaModelManager.ModelMappings mappings = entry.getValue();
+            if (mappings == null || mappings.state_mapping) continue;
+            if (mappings.blocks != null) {
+                for (String path : mappings.blocks.values()) {
+                    collectTexturesFromModel(qualify(path, entry.getKey()), false);
+                }
+            }
+            if (mappings.items != null) {
+                for (String path : mappings.items.values()) {
+                    collectTexturesFromModel(qualify(path, entry.getKey()), true);
+                }
+            }
+        }
+        for (IItemStateProvider provider : ModelManagerDataLoader.interfaceItemStates.values()) {
+            for (String modelPath : provider.getDeclaredModelPaths()) {
+                collectTexturesFromModel(modelPath, true);
+            }
+        }
+    }
+
+    private static String qualify(String path, String namespace) {
+        return path == null ? null : ResourceIds.qualify(path, namespace);
     }
 
     // ==================== Texture Registration ====================
@@ -185,9 +241,10 @@ public class VanillaTextureTracker {
      * Call during TextureStitchEvent.Post when getTextureType() == 0.
      */
     public static void onTextureStitchPost(TextureMap map) {
-        // Don't clear pendingTextures/pendingItemTextures — matches LegacyPreview behavior.
-        // Forge 1.7.10 fires type=0 Post twice at startup (second from refreshResources).
-        // Retain data so both passes can recollect IIcon from their fresh atlases, avoiding stale references.
+        reloadToken = null;
+        stagedBakes.clear();
+        // Don't clear pendingTextures — resource-pack overrides are applied before Pre, and the
+        // same sets are retained for the second startup stitch and the item-atlas pass.
         if (pendingTextures.isEmpty() && pendingItemTextures.isEmpty()) {
             CatFrame.logger.info("[VTT-diag] onStitchPost: pending sets empty, skip");
             return;
@@ -195,21 +252,12 @@ public class VanillaTextureTracker {
         textureIcons.clear();
         AtlasPixelCache.clear(); // Clear previous cycle's pixel readback cache on resource reload
 
-        // Block atlas icons
+        // Block atlas icons only; item sprites are collected after the item atlas is stitched.
         CollectResult blockRes = resolveIcons(map, pendingTextures, false, true);
         java.util.List<IIcon> blockIcons = blockRes.icons;
-        // Item atlas icons
-        net.minecraft.client.renderer.texture.TextureMap itemMap =
-                (net.minecraft.client.renderer.texture.TextureMap) Minecraft.getMinecraft().getTextureManager()
-                        .getTexture(TextureMap.locationItemsTexture);
-        CollectResult itemRes = itemMap != null
-                ? resolveIcons(itemMap, pendingItemTextures, true, true)
-                : new CollectResult(java.util.Collections.<IIcon>emptyList(), 0, 0);
-        java.util.List<IIcon> itemIcons = itemRes.icons;
-        CatFrame.logger.info("[VTT-diag] onStitchPost: pendingBlk={} pendingItm={} | collected blk={} miss={} itm={} miss={} | textureIcons.size={}",
+        CatFrame.logger.info("[VTT-diag] onStitchPost: pendingBlk={} pendingItm={} | collected blk={} miss={} | textureIcons.size={}",
                 pendingTextures.size(), pendingItemTextures.size(),
-                blockRes.collected, blockRes.missed, itemRes.collected, itemRes.missed,
-                textureIcons.size());
+                blockRes.collected, blockRes.missed, textureIcons.size());
 
         // [Hot Update rollback] Diagnostic compensation: registered keys vs upload results (blocks atlas)
         verifyUploaded(map, registeredBlockKeys, "blocks");
@@ -220,23 +268,23 @@ public class VanillaTextureTracker {
 
         // GPU readback: read atlas pixels on main thread once, for async bake threads to use pure CPU
         AtlasPixelCache.readAtlas(map, blockIcons);
-        if (itemMap != null && !itemIcons.isEmpty()) {
-            AtlasPixelCache.readAtlas(itemMap, itemIcons);
-        }
 
         // Don't clear pendingTextures — retain data for second stitch after Forge refreshResources re-collection
-        // Mirrors modern MaterialBaker closure pattern: iconMap passed as parameter to cache and bake pipeline
-        BakedModelCache.INSTANCE.clear(textureIcons);
-        ModelResolver.clearCache();
+        // ModelResolver was cleared before texture recollection, so its cache already belongs to this reload.
         // Particle texture cache invalidated same cycle as iconMap (avoids stale IIcon from previous cycle)
         ParticleIconResolver.clear();
 
-        CatFrame.logger.info("[VTT-diag] BakedModelCache.clear(iconMap) called | textureIcons.size={}",
-                textureIcons.size());
+        CatFrame.logger.info("[VTT-diag] staging block bake | textureIcons.size={}", textureIcons.size());
         // Register lazy models (no sync bake; bake handled by AsyncBakePipeline barrier; lazy bake as safety net only)
         VanillaModelManager.Baking.registerAllModels();
-        // Async prepare, sync switch: parallel pre-bake all common models and block until done, cache ready on return (mirrors vanilla reload barrier)
-        AsyncBakePipeline.triggerBakeBlocking(textureIcons);
+        reloadToken = BakedModelCache.INSTANCE.beginReload();
+        stagedBakes.clear();
+        AsyncBakePipeline.BakeRound round = AsyncBakePipeline.triggerBakeBlocking(
+                textureIcons, AsyncBakePipeline.BakeScope.BLOCKS);
+        stagedBakes.putAll(round.getResults());
+        if (!round.isComplete()) {
+            CatFrame.logger.warn("[VTT-diag] block bake incomplete; missing entries will use lazy baking");
+        }
     }
 
 /**
@@ -251,27 +299,35 @@ public class VanillaTextureTracker {
      */
     public static void onTextureStitchPostItem(TextureMap itemMap) {
         // Retain pendingItemTextures — matches LegacyPreview behavior, supports multiple stitches after refreshResources
-        if (pendingItemTextures.isEmpty()) {
-            CatFrame.logger.info("[VTT-diag] onStitchPostItem: pending empty, skip");
-            return;
+        if (!pendingItemTextures.isEmpty()) {
+            // Update item texture IIcon refs (item atlas is fully stitched at this point)
+            CollectResult itemRes = resolveIcons(itemMap, pendingItemTextures, true, false);
+            java.util.List<IIcon> itemIcons = itemRes.icons;
+            // [Hot Update rollback] Diagnostic compensation: registered keys vs upload results (items atlas)
+            verifyUploaded(itemMap, registeredItemKeys, "items");
+            // [Render three-domain architecture] Custom sprite publishing retired; no custom sprites to republish.
+            // GPU readback of item atlas (UVs are now final, overwriting early data from onTextureStitchPost)
+            AtlasPixelCache.readAtlas(itemMap, itemIcons);
         }
-        // Update item texture IIcon refs (item atlas is fully stitched at this point)
-        CollectResult itemRes = resolveIcons(itemMap, pendingItemTextures, true, false);
-        java.util.List<IIcon> itemIcons = itemRes.icons;
-        // [Hot Update rollback] Diagnostic compensation: registered keys vs upload results (items atlas)
-        verifyUploaded(itemMap, registeredItemKeys, "items");
-        // [Render three-domain architecture] Custom sprite publishing retired; no custom sprites to republish.
-        // GPU readback of item atlas (UVs are now final, overwriting early data from onTextureStitchPost)
-        AtlasPixelCache.readAtlas(itemMap, itemIcons);
         // Don't clear pendingItemTextures — retain data for multiple stitch re-collection
-        // item iconMap updated to cache (for lazy baking)
-        BakedModelCache.INSTANCE.clear(textureIcons);
-        // Particle texture cache invalidated same cycle as iconMap
-        ParticleIconResolver.clear();
         // [W2 fix] Incremental item model registration only (lazy models, no actual baking)
         VanillaModelManager.Baking.registerItemModels();
-        // After item atlas ready, parallel pre-bake again and block until done (ensures item models ready on return, zero on-demand baking)
-        AsyncBakePipeline.triggerBakeBlocking(textureIcons);
+        if (reloadToken == null) {
+            CatFrame.logger.warn("[VTT-diag] item stitch has no staged reload; skipping publish");
+            return;
+        }
+        AsyncBakePipeline.BakeRound round = AsyncBakePipeline.triggerBakeBlocking(
+                textureIcons, AsyncBakePipeline.BakeScope.ITEMS);
+        stagedBakes.putAll(round.getResults());
+        boolean published = BakedModelCache.INSTANCE.publishIfCurrent(reloadToken, textureIcons, stagedBakes);
+        if (published) {
+            CatFrame.logger.info("[VTT-diag] published staged reload | block+item models={} itemComplete={}",
+                    stagedBakes.size(), round.isComplete());
+        } else {
+            CatFrame.logger.warn("[VTT-diag] staged reload superseded; discarding {} models", stagedBakes.size());
+        }
+        stagedBakes.clear();
+        reloadToken = null;
     }
 
     /** Result of one pending-texture resolution pass (icons plus counters). */

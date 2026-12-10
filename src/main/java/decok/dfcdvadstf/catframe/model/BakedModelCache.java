@@ -10,6 +10,8 @@ import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 import net.minecraft.util.IIcon;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -23,9 +25,9 @@ import java.util.Map;
  *   <li>Cache miss triggers lazy bake (CacheLoader) — bake on-demand during render and cache</li>
  * </ul>
  * <p>
- * Cache value type is {@code Optional<BlockStateModelPart>}: Guava cache disallows null,
- * so wrap result in {@link Optional}; bake failure (absent) not cached long-term, {@link #get(String)}
- * immediately invalidates to preserve "fail retry" semantics. Public API matches old implementation.
+ * Cache entries carry their generation so a lazy load that overlaps a reload cannot be served
+ * from the new generation. Reloads stage results locally and atomically replace the whole
+ * {@link CacheState}; the previous generation stays live until publication succeeds.
  */
 public class BakedModelCache {
 
@@ -34,49 +36,96 @@ public class BakedModelCache {
     public static final BakedModelCache INSTANCE = new BakedModelCache(4800);
 
     private final int maxSize;
-    private final LoadingCache<String, Optional<BlockStateModelPart>> cache;
+    private volatile CacheState state;
+    private long reloadEpoch;
 
-    /** Current stitch cycle's IIcon map (set by clear(iconMap), used by lazy bake) */
-    @Nullable
-    private volatile Map<String, IIcon> iconMap = null;
+    /** Identifies one staged reload; a newer staged reload invalidates this token. */
+    public static final class ReloadToken {
+        private final long epoch;
+        private final long generation;
 
-    /**
-     * Cache generation, incremented on every {@link #clear}. Downstream memo caches that store
-     * bake-derived results (e.g. ResidentStateModel's per-state part memo) compare this counter
-     * before reuse so a resource reload / re-stitch cycle invalidates stale UVs automatically.
-     */
-    private volatile long generation = 0;
+        private ReloadToken(long epoch, long generation) {
+            this.epoch = epoch;
+            this.generation = generation;
+        }
+
+        public long getGeneration() {
+            return generation;
+        }
+    }
+
+    private static final class CacheState {
+        final long generation;
+        final Map<String, IIcon> iconMap;
+        final LoadingCache<String, CacheEntry> cache;
+
+        CacheState(long generation, Map<String, IIcon> iconMap,
+                   LoadingCache<String, CacheEntry> cache) {
+            this.generation = generation;
+            this.iconMap = iconMap;
+            this.cache = cache;
+        }
+    }
+
+    private static final class CacheEntry {
+        final long generation;
+        final Optional<BlockStateModelPart> part;
+
+        CacheEntry(long generation, @Nullable BlockStateModelPart part) {
+            this.generation = generation;
+            this.part = Optional.fromNullable(part);
+        }
+    }
 
     public BakedModelCache(int maxSize) {
         this.maxSize = maxSize;
-        this.cache = CacheBuilder.newBuilder()
+        this.state = createState(0L, Collections.<String, IIcon>emptyMap(),
+                Collections.<String, BlockStateModelPart>emptyMap());
+    }
+
+    private LoadingCache<String, CacheEntry> createCache() {
+        return CacheBuilder.newBuilder()
                 .maximumSize(maxSize)
                 .recordStats()
-                .build(new CacheLoader<String, Optional<BlockStateModelPart>>() {
+                .build(new CacheLoader<String, CacheEntry>() {
                     @Override
-                    public Optional<BlockStateModelPart> load(String key) {
-                        // A trailing '!' marks a blockstate uvlock variant (see buildKey(.., uvlock)).
+                    public CacheEntry load(String key) {
+                        // Capture the generation and immutable icon snapshot used by this load. If a
+                        // reload publishes while baking, the entry is stored only in the old cache and
+                        // can never be served as part of the new generation.
+                        CacheState snapshot = state;
                         boolean uvlock = key.endsWith(UVLOCK_SUFFIX);
                         String rawKey = uvlock ? key.substring(0, key.length() - UVLOCK_SUFFIX.length()) : key;
                         String[] parts = parseCacheKey(rawKey);
-                        if (parts == null) return Optional.absent();
+                        if (parts == null) return new CacheEntry(snapshot.generation, null);
                         float rotX, rotY, rotZ;
                         try {
                             rotX = Float.parseFloat(parts[1]);
                             rotY = Float.parseFloat(parts[2]);
                             rotZ = parts.length > 3 ? Float.parseFloat(parts[3]) : 0f;
                         } catch (NumberFormatException e) {
-                            return Optional.absent();
+                            return new CacheEntry(snapshot.generation, null);
                         }
-                        // Call bake pure function (passing current stitch cycle's iconMap + uvlock flag)
-                        BlockStateModelPart result = BakingCore.bake(parts[0], rotX, rotY, rotZ, uvlock, iconMap);
+                        BlockStateModelPart result = BakingCore.bake(parts[0], rotX, rotY, rotZ,
+                                uvlock, snapshot.iconMap);
                         if (result != null) {
                             CatFrame.logger.debug("[BakedModelCache] lazy bake: {} | quads={}",
                                     key, result.isEmpty() ? 0 : result.getAllQuads().size());
                         }
-                        return Optional.fromNullable(result);
+                        return new CacheEntry(snapshot.generation, result);
                     }
                 });
+    }
+
+    private CacheState createState(long generation, Map<String, IIcon> iconMap,
+                                   Map<String, BlockStateModelPart> results) {
+        LoadingCache<String, CacheEntry> cache = createCache();
+        for (Map.Entry<String, BlockStateModelPart> entry : results.entrySet()) {
+            if (entry.getValue() != null) {
+                cache.put(entry.getKey(), new CacheEntry(generation, entry.getValue()));
+            }
+        }
+        return new CacheState(generation, Collections.unmodifiableMap(new HashMap<>(iconMap)), cache);
     }
 
     /**
@@ -94,67 +143,102 @@ public class BakedModelCache {
     @Nullable
     public BlockStateModelPart get(String cacheKey) {
         if (cacheKey == null) return null;
+        CacheState snapshot = state;
         try {
-            Optional<BlockStateModelPart> v = cache.getUnchecked(cacheKey);
-            if (!v.isPresent()) {
-                // Bake failure not cached long-term; retry next time (e.g. iconMap not ready yet)
-                cache.invalidate(cacheKey);
+            CacheEntry entry = snapshot.cache.getUnchecked(cacheKey);
+            if (entry.generation != snapshot.generation) {
+                snapshot.cache.invalidate(cacheKey);
                 return null;
             }
-            return v.get();
+            if (!entry.part.isPresent()) {
+                // Bake failure not cached long-term; retry next time (e.g. iconMap not ready yet)
+                snapshot.cache.invalidate(cacheKey);
+                return null;
+            }
+            return entry.part.get();
         } catch (Exception e) {
             CatFrame.logger.warn("[BakedModelCache] get('{}') failed: {}", cacheKey, e.getMessage());
-            cache.invalidate(cacheKey);
+            snapshot.cache.invalidate(cacheKey);
             return null;
         }
     }
 
     /**
-     * Directly write pre-baked results. Used by async pipeline after collecting results for bulk insertion.
+     * Directly write pre-baked results into the current generation.
+     *
+     * @deprecated Reload publishing must use
+     * {@link #publishIfCurrent(ReloadToken, Map, Map)} so stale rounds cannot overwrite new state.
      */
+    @Deprecated
     public void bulkPut(Map<String, BlockStateModelPart> results) {
+        CacheState snapshot = state;
         for (Map.Entry<String, BlockStateModelPart> entry : results.entrySet()) {
             if (entry.getValue() != null) {
-                cache.put(entry.getKey(), Optional.of(entry.getValue()));
+                snapshot.cache.put(entry.getKey(), new CacheEntry(snapshot.generation, entry.getValue()));
             }
         }
     }
 
     /**
+     * Starts staging a reload without disturbing the currently published generation.
+     * The returned token is invalidated by the next call to this method.
+     */
+    public synchronized ReloadToken beginReload() {
+        reloadEpoch++;
+        return new ReloadToken(reloadEpoch, state.generation + 1L);
+    }
+
+    /**
+     * Atomically publishes a completed reload. Returns false when a newer reload has started,
+     * in which case the staged results are discarded.
+     */
+    public synchronized boolean publishIfCurrent(ReloadToken token, @Nullable Map<String, IIcon> iconMap,
+                                                 Map<String, BlockStateModelPart> results) {
+        if (token == null || token.epoch != reloadEpoch) {
+            return false;
+        }
+        Map<String, IIcon> icons = iconMap != null ? iconMap : Collections.<String, IIcon>emptyMap();
+        state = createState(token.generation, icons, results);
+        reloadEpoch++;
+        CatFrame.logger.info("[BakedModelCache] published generation {} | icons={} models={}",
+                token.generation, icons.size(), results.size());
+        return true;
+    }
+
+    /**
      * Clear all caches and set current stitch cycle's IIcon map.
-     * <p>
-     * On each resource reload, cache holds current cycle's iconMap for lazy bake,
-     * instead of reading global static field.
      *
      * @param iconMap current stitch cycle's IIcon map
      */
     public void clear(@Nullable Map<String, IIcon> iconMap) {
-        cache.invalidateAll();
-        generation++;
-        this.iconMap = iconMap;
-        CatFrame.logger.info("[BakedModelCache] cache cleared | iconMap.size={}",
-                iconMap != null ? iconMap.size() : 0);
+        Map<String, IIcon> icons = iconMap != null ? iconMap : Collections.<String, IIcon>emptyMap();
+        synchronized (this) {
+            reloadEpoch++;
+            state = createState(state.generation + 1L, icons, Collections.<String, BlockStateModelPart>emptyMap());
+        }
+        CatFrame.logger.info("[BakedModelCache] cache cleared | iconMap.size={}", icons.size());
     }
 
     /**
      * Clear all caches (without updating iconMap).
      */
     public void clear() {
-        clear(this.iconMap);
+        CacheState snapshot = state;
+        clear(snapshot.iconMap);
     }
 
     /**
-     * Current cache generation: changes whenever baked results were invalidated (reload / re-stitch).
+     * Current cache generation: changes whenever baked results are invalidated (reload / re-stitch).
      */
     public long getGeneration() {
-        return generation;
+        return state.generation;
     }
 
     /**
      * Get current cache entry count.
      */
     public int size() {
-        return (int) cache.size();
+        return (int) state.cache.size();
     }
 
     /**

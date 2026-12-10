@@ -1,7 +1,7 @@
 package decok.dfcdvadstf.catframe.model.core.baking;
 
 import decok.dfcdvadstf.catframe.CatFrame;
-import decok.dfcdvadstf.catframe.model.core.ModelResolver;
+import decok.dfcdvadstf.catframe.model.BakedModelCache;
 import decok.dfcdvadstf.catframe.model.state.block.BlockStateModelPart;
 
 import javax.annotation.Nullable;
@@ -24,6 +24,7 @@ public final class AtlasGuard {
     /** Lazily baked cache of the builtin/missing replacement part. */
     @Nullable
     private static BlockStateModelPart missingPart;
+    private static long missingPartGeneration = -1L;
 
     /**
      * Gate check: passes the part through unchanged when all of its quads come from the blocks atlas;
@@ -43,11 +44,13 @@ public final class AtlasGuard {
     }
 
     private static synchronized BlockStateModelPart missingPart() {
-        if (missingPart == null) {
-            missingPart = ModelBaker.bake(
-                    ModelResolver.resolve("builtin/missing"), 0, 0, "builtin/missing");
-            if (missingPart == null) missingPart = BlockStateModelPart.empty();
+        long generation = BakedModelCache.INSTANCE.getGeneration();
+        if (missingPart == null || missingPartGeneration != generation) {
+            missingPart = BakedModelCache.INSTANCE.get(
+                    BakedModelCache.buildKey("builtin/missing", 0, 0, 0));
+            missingPartGeneration = generation;
         }
+        if (missingPart == null) missingPart = BlockStateModelPart.empty();
         return missingPart;
     }
 }

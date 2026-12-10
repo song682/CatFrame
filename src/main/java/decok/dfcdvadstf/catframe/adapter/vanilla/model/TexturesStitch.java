@@ -7,6 +7,7 @@ import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.VanillaTextureTracker;
 import decok.dfcdvadstf.catframe.model.render.extension.LeavesGraphicsExtension;
 import decok.dfcdvadstf.catframe.resources.atlas.AtlasManager;
+import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.TextureStitchEvent;
 
 public class TexturesStitch {
@@ -19,6 +20,9 @@ public class TexturesStitch {
             // stitch fires after ALL mods' preInit, the second (refreshResources) after the
             // whole FML lifecycle — late registrations get picked up there.
             ModelManagerDataLoader.init();
+            // Resource-pack overrides must be effective before texture collection and baking.
+            ResourcePackModelDetector.prepareForTextureStitch(Minecraft.getMinecraft().getResourceManager());
+            VanillaTextureTracker.recollectTextures();
             // [Render three-domain architecture] Vanilla backend (the only path): feed the
             // definition-driven collection into the vanilla blocks atlas (registerIcon), and the
             // vanilla stitcher performs layout + upload. Registered custom atlases such as

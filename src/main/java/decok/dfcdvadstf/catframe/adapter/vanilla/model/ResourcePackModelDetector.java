@@ -99,18 +99,50 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
     /** Whether model_mappings overrides existed in the previous reload */
     private static boolean mappingsOverridesWereActive = false;
 
+    /** Resource manager most recently prepared for a stitch, and whether its Post-stitch listener ran. */
+    private static IResourceManager preparedManager;
+    private static boolean preparedForStitch;
+
     @Override
     public void onResourceManagerReload(IResourceManager manager) {
-        CatFrame.logger.debug("ResourcePackModelDetector: resource manager reloaded, scanning...");
-        clear();
-        ModelResolver.clearCache();
-        scanAllNamespaces(manager);
-        // Merge overrides and re-register lazy models (scan → restore baseline → overlay → re-register)
-        applyOverrides();
+        // The normal reload path prepares overrides from TextureStitchEvent.Pre, before any
+        // model bake. Do not re-apply them after stitching: that would replace model wrappers
+        // behind the already-published bake cache.
+        if (preparedForStitch && preparedManager == manager) {
+            preparedForStitch = false;
+            return;
+        }
+        prepare(manager);
+        applyOverrides(true);
         CatFrame.logger.info(
                 "ResourcePackModelDetector: detected {} model overrides, {} blockstate overrides, {} item state overrides, {} mapping overrides",
                 PACK_MODEL_PATHS.size(), PACK_BLOCKSTATE_PATHS.size(), PACK_ITEM_STATE_PATHS.size(),
                 PACK_MAPPINGS.size());
+    }
+
+    /**
+     * Applies resource-pack overrides before the block atlas starts loading.
+     * This is the 1.7.10 equivalent of including pack data in the reload preparation stage.
+     */
+    public static void prepareForTextureStitch(IResourceManager manager) {
+        if (preparedForStitch && preparedManager == manager) {
+            return;
+        }
+        prepare(manager);
+        applyOverrides(false);
+        preparedManager = manager;
+        preparedForStitch = true;
+        CatFrame.logger.info(
+                "ResourcePackModelDetector: prepared {} model overrides, {} blockstate overrides, {} item state overrides, {} mapping overrides before stitch",
+                PACK_MODEL_PATHS.size(), PACK_BLOCKSTATE_PATHS.size(), PACK_ITEM_STATE_PATHS.size(),
+                PACK_MAPPINGS.size());
+    }
+
+    private static void prepare(IResourceManager manager) {
+        CatFrame.logger.debug("ResourcePackModelDetector: resource manager reloaded, scanning...");
+        clear();
+        ModelResolver.clearCache();
+        scanAllNamespaces(manager);
     }
 
     private static void clear() {
@@ -426,7 +458,7 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
      * data is merged and re-registration is skipped (the first {@code registerAllModels} round is triggered by the
      * texture stitching event).
      */
-    private static void applyOverrides() {
+    private static void applyOverrides(boolean registerModels) {
         // Model system not initialized yet (immediate callback during preInit) → nothing to merge
         if (!ModelManagerDataLoader.initialized)
             return;
@@ -513,13 +545,14 @@ public class ResourcePackModelDetector implements IResourceManagerReloadListener
             ModelManagerDataLoader.loadedMappings.put(e.getKey(), e.getValue());
         }
 
-        // 4. Conditional re-registration
+        // 4. Conditional re-registration (only for listener-only reloads; stitch-driven reloads
+        // register wrappers in VanillaTextureTracker after all pack data is effective).
         boolean anyBlockNow = !PACK_BLOCKSTATES.isEmpty();
         boolean anyItemNow = !PACK_ITEM_STATES.isEmpty();
         boolean anyMappingNow = !PACK_MAPPINGS.isEmpty();
         // Atlas-ready check: the immediate callback on registration happens before stitching
         boolean atlasReady = !VanillaTextureTracker.textureIcons.isEmpty();
-        if (atlasReady) {
+        if (registerModels && atlasReady) {
             if (anyBlockNow || blockOverridesWereActive
                     || anyMappingNow || mappingsOverridesWereActive) {
                 // Blockstate/mapping overrides appeared/vanished → full re-registration (covers items too;

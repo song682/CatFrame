@@ -31,7 +31,7 @@ import java.util.Map;
  * state0.setValue(WATERLOGGED, true) → state3  (neighbor[1][0])
  * </pre>
  */
-public final class BlockState {
+public class BlockState {
 
     // [C2 fix] non-final; back-filled by BlockStateDefinition.Builder.create()
     BlockStateDefinition<?> definition;

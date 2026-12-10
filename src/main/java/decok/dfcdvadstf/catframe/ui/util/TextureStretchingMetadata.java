@@ -41,7 +41,7 @@ import java.util.Map;
  * }
  * }</pre>
  */
-public final class TextureStretchingMetadata implements IMetadataSection {
+public class TextureStretchingMetadata implements IMetadataSection {
 
     /**
      * Section name of the {@code stretching} block inside a {@code .mcmeta} file.

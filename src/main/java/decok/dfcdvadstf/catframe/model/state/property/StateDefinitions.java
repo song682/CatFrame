@@ -38,10 +38,4 @@ public final class StateDefinitions {
 
     /** 16-color property (wool / carpet / stained_glass / stained_hardened_clay). */
     public static final Property<String> COLOR = stringProp("color", COLORS);
-
-    /** Log/quartz pillar axis. */
-    public static final Property<String> AXIS = stringProp("axis", "y", "x", "z");
-
-    /** Slab half. */
-    public static final Property<String> SLAB_HALF = stringProp("half", "bottom", "top");
 }

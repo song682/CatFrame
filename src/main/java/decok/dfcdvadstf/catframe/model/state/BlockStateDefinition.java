@@ -27,7 +27,7 @@ import java.util.*;
  *
  * @param <O> the owner type (usually Block)
  */
-public final class BlockStateDefinition<O> {
+public class BlockStateDefinition<O> {
 
     private final O owner;
     private final Property<?>[] properties;

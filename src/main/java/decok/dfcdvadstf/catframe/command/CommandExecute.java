@@ -1,11 +1,13 @@
 package decok.dfcdvadstf.catframe.command;
 
 import net.minecraft.command.*;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.IChatComponent;
+import net.minecraft.util.MathHelper;
 import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
@@ -16,8 +18,8 @@ import java.util.Locale;
 /**
  * The {@code /execute} command: a 1.7.10 subset of the modern command (worklist D5).
  * <pre>{@code
- *   /execute as <players> <subcommand...>            run as each player (sender name)
- *   /execute at <players> <subcommand...>            run at each player's position and world
+ *   /execute as <targets> <subcommand...>            run as each entity (sender name)
+ *   /execute at <targets> <subcommand...>            run at each entity's position and world
  *   /execute positioned <x> <y> <z> <subcommand...>  run at a position (~ = current, ~n = offset)
  *   /execute ... run <command>                       terminal: run the command
  * }</pre>
@@ -27,15 +29,16 @@ import java.util.Locale;
  * argument list.
  * </p>
  * <p>
- * Player tokens accept plain names and modern {@code @p/@a/@r/@s} selectors,
- * including range, count, gamemode, team, name, score and rotation arguments.
+ * Target tokens accept plain player names and modern {@code @p/@a/@r/@s/@e}
+ * selectors, including entity type, range, count, gamemode, team, name, score
+ * and rotation arguments.
  * </p>
  * <p>
- * Limits of 1.7.10: selectors resolve players only (no {@code @e}); CatFrame
- * tracks the selected entity for {@code @s}, but vanilla commands still cannot
- * receive a replacement {@code EntityPlayerMP} through {@code ICommandSender};
- * coordinates are integer block positions; no {@code if}/{@code unless} or
- * {@code store} clauses.
+ * Limits of 1.7.10: {@code @e} resolves loaded entities, but entity tags are
+ * unavailable; CatFrame tracks the selected entity for {@code @s}, while
+ * vanilla commands still cannot receive a replacement {@code Entity} through
+ * {@code ICommandSender}; coordinates are integer block positions; no
+ * {@code if}/{@code unless} or {@code store} clauses.
  * </p>
  * <p>
  * The {@code run} part goes through the server's own command manager, so any
@@ -89,14 +92,14 @@ public class CommandExecute extends CommandBase {
             if (index + 1 >= args.length) {
                 throw new WrongUsageException(getCommandUsage(sender));
             }
-            EntityPlayerMP[] targets = PlayerSelectors.resolve(sender, args[index + 1]);
+            Entity[] targets = EntitySelectors.resolve(sender, args[index + 1]);
             if (targets.length == 0) {
                 throw new PlayerNotFoundException();
             }
-            for (EntityPlayerMP target : targets) {
+            for (Entity target : targets) {
                 ICommandSender next = AS.equals(sub)
                         ? new RedirectedSender(sender, target.getCommandSenderName(), null, null, target)
-                        : new RedirectedSender(sender, null, target.getPlayerCoordinates(), target.worldObj, null,
+                        : new RedirectedSender(sender, null, entityCoordinates(target), target.worldObj, null,
                                 Vec3.createVectorHelper(target.posX, target.posY, target.posZ));
                 execute(next, args, index + 2);
             }
@@ -118,6 +121,14 @@ public class CommandExecute extends CommandBase {
         }
 
         throw new CommandException("commands.catframe.execute.unknown", args[index]);
+    }
+
+    private static ChunkCoordinates entityCoordinates(Entity entity) {
+        if (entity instanceof EntityPlayerMP) {
+            return ((EntityPlayerMP) entity).getPlayerCoordinates();
+        }
+        return new ChunkCoordinates(MathHelper.floor_double(entity.posX),
+                MathHelper.floor_double(entity.posY), MathHelper.floor_double(entity.posZ));
     }
 
     /** Absolute integer, {@code ~} (current value) or {@code ~n} (offset from current). */
@@ -157,6 +168,7 @@ public class CommandExecute extends CommandBase {
                 suggestions.add("@a");
                 suggestions.add("@r");
                 suggestions.add("@s");
+                suggestions.add("@e");
                 for (String name : MinecraftServer.getServer().getAllUsernames()) {
                     suggestions.add(name);
                 }
@@ -172,22 +184,22 @@ public class CommandExecute extends CommandBase {
      * compose naturally.
      */
     private static final class RedirectedSender implements ICommandSender,
-            PlayerSelectors.EntityCommandSender, PlayerSelectors.PositionCommandSender {
+            EntitySelectors.EntityCommandSender, EntitySelectors.PositionCommandSender {
 
         private final ICommandSender base;
         private final String name;
         private final ChunkCoordinates position;
         private final World world;
-        private final EntityPlayerMP entity;
+        private final Entity entity;
         private final Vec3 positionVector;
 
         RedirectedSender(ICommandSender base, String name, ChunkCoordinates position, World world,
-                         EntityPlayerMP entity) {
+                         Entity entity) {
             this(base, name, position, world, entity, null);
         }
 
         RedirectedSender(ICommandSender base, String name, ChunkCoordinates position, World world,
-                         EntityPlayerMP entity, Vec3 positionVector) {
+                         Entity entity, Vec3 positionVector) {
             this.base = base;
             this.name = name;
             this.position = position;
@@ -227,13 +239,13 @@ public class CommandExecute extends CommandBase {
         }
 
         @Override
-        public EntityPlayerMP getCommandSenderEntity() {
-            return entity != null ? entity : PlayerSelectors.getCommandSenderEntity(base);
+        public Entity getCommandSenderEntity() {
+            return entity != null ? entity : EntitySelectors.getCommandSenderEntity(base);
         }
 
         @Override
         public Vec3 getCommandSenderPosition() {
-            return positionVector != null ? positionVector : PlayerSelectors.getCommandSenderPosition(base);
+            return positionVector != null ? positionVector : EntitySelectors.getCommandSenderPosition(base);
         }
     }
 }

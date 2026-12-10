@@ -2,6 +2,9 @@ package decok.dfcdvadstf.catframe.command;
 
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.scoreboard.Score;
@@ -28,58 +31,57 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Player-only backport of the modern entity selector token grammar.
+ * Backport of the modern entity selector token grammar to 1.7.10.
  *
- * <p>The 1.7.10 {@code PlayerSelector} predates {@code @s}, delta-coordinate
- * filtering and rotation arguments. This class keeps the existing vanilla
- * entry points intact while giving CatFrame commands the selector behaviour
- * introduced by {@code EntitySelector} in later Minecraft versions.</p>
+ * <p>The vanilla {@code PlayerSelector} predates {@code @e}, {@code @s}, entity
+ * type filters, delta-coordinate filtering and rotation arguments. This class
+ * adds those selector semantics for CatFrame commands while retaining the
+ * existing vanilla entry points.</p>
  */
-final class PlayerSelectors {
+final class EntitySelectors {
 
     private static final Pattern TOKEN_PATTERN = Pattern.compile("^@([pares])(?:\\[([^ ]*)\\])?$");
     private static final Pattern LEGACY_POSITIONAL_PATTERN = Pattern.compile("[-+]?\\d+(?:,[-+]?\\d+)*");
     private static final Set<String> VALID_ARGUMENTS = new HashSet<String>(Arrays.asList(
             "r", "rm", "l", "lm", "x", "y", "z", "dx", "dy", "dz",
-            "rx", "rxm", "ry", "rym", "c", "m", "team", "name"));
+            "rx", "rxm", "ry", "rym", "c", "m", "team", "name", "type"));
     private static final Set<String> WORLD_BINDING_ARGUMENTS = new HashSet<String>(Arrays.asList(
             "x", "y", "z", "dx", "dy", "dz", "rm", "r"));
 
-    static final String PLAYERS_ONLY = "commands.catframe.execute.playersOnly";
-
-    private PlayerSelectors() {
+    private EntitySelectors() {
     }
 
     interface EntityCommandSender {
-        EntityPlayerMP getCommandSenderEntity();
+        Entity getCommandSenderEntity();
     }
 
     interface PositionCommandSender {
         Vec3 getCommandSenderPosition();
     }
 
-    static EntityPlayerMP[] resolve(ICommandSender sender, String token) throws CommandException {
+    static Entity[] resolve(ICommandSender sender, String token) throws CommandException {
         if (token.startsWith("@")) {
             return matchSelector(sender, token);
         }
 
         EntityPlayerMP player = MinecraftServer.getServer().getConfigurationManager().func_152612_a(token);
-        return player == null ? new EntityPlayerMP[0] : new EntityPlayerMP[]{player};
+        return player == null ? new Entity[0] : new Entity[]{player};
     }
 
-    private static EntityPlayerMP[] matchSelector(ICommandSender sender, String token) throws CommandException {
+    private static Entity[] matchSelector(ICommandSender sender, String token) throws CommandException {
         Matcher matcher = TOKEN_PATTERN.matcher(token);
         if (!matcher.matches() || !sender.canCommandSenderUseCommand(1, "@")) {
-            return new EntityPlayerMP[0];
+            return new Entity[0];
         }
 
-        String type = matcher.group(1);
-        if ("e".equals(type)) {
-            throw new CommandException(PLAYERS_ONLY);
-        }
-
+        String selectorType = matcher.group(1);
         Map<String, String> arguments = getArgumentMap(matcher.group(2));
-        EntityPlayerMP senderEntity = getCommandSenderEntity(sender);
+        if (!isEntityTypeValid(arguments)) {
+            throw new CommandException("commands.catframe.execute.invalid_type",
+                    normalizeEntityType(stripNegation(arguments.get("type"))));
+        }
+
+        Entity senderEntity = getCommandSenderEntity(sender);
         Vec3 senderPosition = getCommandSenderPosition(sender);
         Vec3 position = getPositionFromArguments(arguments, senderPosition);
         int blockX = getInt(arguments, "x", MathHelper.floor_double(senderPosition.xCoord));
@@ -87,26 +89,28 @@ final class PlayerSelectors {
         int blockZ = getInt(arguments, "z", MathHelper.floor_double(senderPosition.zCoord));
         AxisAlignedBB deltaBox = getDeltaBox(arguments, blockX, blockY, blockZ);
 
-        if ("s".equals(type)) {
-            if (senderEntity == null || !matches(arguments, type, senderEntity, position, deltaBox)) {
-                return new EntityPlayerMP[0];
+        if ("s".equals(selectorType)) {
+            if (senderEntity == null || !matches(arguments, selectorType, senderEntity, position, deltaBox)) {
+                return new Entity[0];
             }
-            return new EntityPlayerMP[]{senderEntity};
+            return new Entity[]{senderEntity};
         }
 
-        List<EntityPlayerMP> matchingPlayers = new ArrayList<EntityPlayerMP>();
+        boolean playersOnly = !"e".equals(selectorType)
+                && !("r".equals(selectorType) && arguments.containsKey("type"));
+        List<Entity> matchingEntities = new ArrayList<Entity>();
         for (World world : getWorlds(sender, arguments)) {
             if (world == null) {
                 continue;
             }
-            for (EntityPlayerMP player : getPlayers(world)) {
-                if (matches(arguments, type, player, position, deltaBox)) {
-                    matchingPlayers.add(player);
+            for (Entity entity : getEntities(world, playersOnly)) {
+                if (matches(arguments, selectorType, entity, position, deltaBox)) {
+                    matchingEntities.add(entity);
                 }
             }
         }
 
-        return applyCountAndOrder(matchingPlayers, arguments, type, sender, position);
+        return applyCountAndOrder(matchingEntities, arguments, selectorType, sender, position);
     }
 
     private static List<? extends World> getWorlds(ICommandSender sender, Map<String, String> arguments) {
@@ -116,63 +120,122 @@ final class PlayerSelectors {
         return Arrays.asList(MinecraftServer.getServer().worldServers);
     }
 
-    private static List<EntityPlayerMP> getPlayers(World world) {
-        List<EntityPlayerMP> players = new ArrayList<EntityPlayerMP>();
-        for (Object value : MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
-            EntityPlayerMP player = (EntityPlayerMP) value;
-            if (player.worldObj == world) {
-                players.add(player);
+    private static List<? extends Entity> getEntities(World world, boolean playersOnly) {
+        if (playersOnly) {
+            List<EntityPlayerMP> players = new ArrayList<EntityPlayerMP>();
+            for (Object value : MinecraftServer.getServer().getConfigurationManager().playerEntityList) {
+                EntityPlayerMP player = (EntityPlayerMP) value;
+                if (player.worldObj == world) {
+                    players.add(player);
+                }
+            }
+            return players;
+        }
+
+        List<Entity> entities = new ArrayList<Entity>();
+        for (Object value : world.loadedEntityList) {
+            entities.add((Entity) value);
+        }
+        return entities;
+    }
+
+    private static boolean matches(Map<String, String> arguments, String selectorType, Entity entity,
+                                   Vec3 position, AxisAlignedBB deltaBox) {
+        if (deltaBox != null && !deltaBox.intersectsWith(entity.boundingBox)) {
+            return false;
+        }
+        if (("e".equals(selectorType) || "p".equals(selectorType) || "r".equals(selectorType))
+                && !entity.isEntityAlive()) {
+            return false;
+        }
+        if (("e".equals(selectorType) || "r".equals(selectorType) || "s".equals(selectorType))
+                && !matchesType(arguments, entity)) {
+            return false;
+        }
+        if (!matchesLevel(arguments, entity)) {
+            return false;
+        }
+        if (!matchesGameMode(arguments, entity)) {
+            return false;
+        }
+        if (!matchesTeam(arguments, entity)) {
+            return false;
+        }
+        if (!matchesName(arguments, entity)) {
+            return false;
+        }
+        if (!matchesScores(arguments, entity)) {
+            return false;
+        }
+        if (!matchesRadius(arguments, entity, position)) {
+            return false;
+        }
+        return matchesRotation(arguments, "rym", "ry", entity.rotationYaw)
+                && matchesRotation(arguments, "rxm", "rx", entity.rotationPitch);
+    }
+
+    private static boolean isEntityTypeValid(Map<String, String> arguments) {
+        if (!arguments.containsKey("type")) {
+            return true;
+        }
+
+        String expected = normalizeEntityType(stripNegation(arguments.get("type")));
+        if ("player".equalsIgnoreCase(expected)) {
+            return true;
+        }
+        for (Object value : EntityList.func_151515_b()) {
+            if (normalizeEntityType((String) value).equalsIgnoreCase(expected)) {
+                return true;
             }
         }
-        return players;
+        return false;
     }
 
-    private static boolean matches(Map<String, String> arguments, String type, EntityPlayerMP player,
-                                   Vec3 position, AxisAlignedBB deltaBox) {
-        if (deltaBox != null && !deltaBox.intersectsWith(player.boundingBox)) {
-            return false;
+    private static boolean matchesType(Map<String, String> arguments, Entity entity) {
+        if (!arguments.containsKey("type")) {
+            return true;
         }
-        if (!"a".equals(type) && !"s".equals(type) && !player.isEntityAlive()) {
-            return false;
+
+        String value = arguments.get("type");
+        boolean negated = value.startsWith("!");
+        String expected = normalizeEntityType(stripNegation(value));
+        boolean matched;
+        if ("player".equalsIgnoreCase(expected)) {
+            matched = entity instanceof EntityPlayerMP;
+        } else {
+            String actual = EntityList.getEntityString(entity);
+            matched = actual != null && normalizeEntityType(actual).equalsIgnoreCase(expected);
         }
-        if (!matchesLevel(arguments, player)) {
-            return false;
-        }
-        if (!matchesGameMode(arguments, player)) {
-            return false;
-        }
-        if (!matchesTeam(arguments, player)) {
-            return false;
-        }
-        if (!matchesName(arguments, player)) {
-            return false;
-        }
-        if (!matchesScores(arguments, player)) {
-            return false;
-        }
-        if (!matchesRadius(arguments, player, position)) {
-            return false;
-        }
-        return matchesRotation(arguments, "rym", "ry", player.rotationYaw)
-                && matchesRotation(arguments, "rxm", "rx", player.rotationPitch);
+        return matched != negated;
     }
 
-    private static boolean matchesLevel(Map<String, String> arguments, EntityPlayerMP player) {
+    private static boolean matchesLevel(Map<String, String> arguments, Entity entity) {
+        if (!arguments.containsKey("lm") && !arguments.containsKey("l")) {
+            return true;
+        }
+        if (!(entity instanceof EntityPlayerMP)) {
+            return false;
+        }
+
+        EntityPlayerMP player = (EntityPlayerMP) entity;
         int minimum = getInt(arguments, "lm", -1);
         int maximum = getInt(arguments, "l", -1);
         return (minimum <= -1 || player.experienceLevel >= minimum)
                 && (maximum <= -1 || player.experienceLevel <= maximum);
     }
 
-    private static boolean matchesGameMode(Map<String, String> arguments, EntityPlayerMP player) {
-        String value = arguments.get("m");
-        if (value == null) {
+    private static boolean matchesGameMode(Map<String, String> arguments, Entity entity) {
+        if (!arguments.containsKey("m")) {
             return true;
         }
+        if (!(entity instanceof EntityPlayerMP)) {
+            return false;
+        }
 
+        String value = arguments.get("m");
         boolean negated = value.startsWith("!");
         WorldSettings.GameType expected = parseGameType(negated ? value.substring(1) : value);
-        WorldSettings.GameType actual = player.theItemInWorldManager.getGameType();
+        WorldSettings.GameType actual = ((EntityPlayerMP) entity).theItemInWorldManager.getGameType();
         return negated ? actual != expected : actual == expected;
     }
 
@@ -195,37 +258,43 @@ final class PlayerSelectors {
         }
     }
 
-    private static boolean matchesTeam(Map<String, String> arguments, EntityPlayerMP player) {
-        String value = arguments.get("team");
-        if (value == null) {
+    private static boolean matchesTeam(Map<String, String> arguments, Entity entity) {
+        if (!arguments.containsKey("team")) {
             return true;
         }
+        if (!(entity instanceof EntityLivingBase)) {
+            return false;
+        }
 
+        String value = arguments.get("team");
         boolean negated = value.startsWith("!");
         String expected = negated ? value.substring(1) : value;
-        Team team = player.getTeam();
+        Team team = ((EntityLivingBase) entity).getTeam();
         String actual = team == null ? "" : team.getRegisteredName();
         return actual.equals(expected) != negated;
     }
 
-    private static boolean matchesName(Map<String, String> arguments, EntityPlayerMP player) {
-        String value = arguments.get("name");
-        if (value == null) {
+    private static boolean matchesName(Map<String, String> arguments, Entity entity) {
+        if (!arguments.containsKey("name")) {
             return true;
         }
 
+        String value = arguments.get("name");
         boolean negated = value.startsWith("!");
         String expected = negated ? value.substring(1) : value;
-        return player.getCommandSenderName().equals(expected) != negated;
+        return entity.getCommandSenderName().equals(expected) != negated;
     }
 
-    private static boolean matchesScores(Map<String, String> arguments, EntityPlayerMP player) {
+    private static boolean matchesScores(Map<String, String> arguments, Entity entity) {
         Map<String, Integer> scores = getScoreMap(arguments);
         if (scores.isEmpty()) {
             return true;
         }
 
         Scoreboard scoreboard = MinecraftServer.getServer().worldServerForDimension(0).getScoreboard();
+        String scoreName = entity instanceof EntityPlayerMP
+                ? entity.getCommandSenderName()
+                : entity.getUniqueID().toString();
         for (Map.Entry<String, Integer> entry : scores.entrySet()) {
             String objectiveName = entry.getKey();
             boolean minimum = objectiveName.endsWith("_min") && objectiveName.length() > 4;
@@ -238,7 +307,7 @@ final class PlayerSelectors {
                 return false;
             }
 
-            Score score = scoreboard.func_96529_a(player.getCommandSenderName(), objective);
+            Score score = scoreboard.func_96529_a(scoreName, objective);
             int actual = score.getScorePoints();
             int expected = entry.getValue();
             if (minimum ? actual < expected : actual > expected) {
@@ -248,7 +317,7 @@ final class PlayerSelectors {
         return true;
     }
 
-    private static boolean matchesRadius(Map<String, String> arguments, EntityPlayerMP player, Vec3 position) {
+    private static boolean matchesRadius(Map<String, String> arguments, Entity entity, Vec3 position) {
         int minimum = getInt(arguments, "rm", -1);
         int maximum = getInt(arguments, "r", -1);
         boolean hasMinimum = minimum >= 0;
@@ -257,11 +326,11 @@ final class PlayerSelectors {
             return true;
         }
 
-        double minimumSquared = Math.max(minimum, 1.0E-4D) * Math.max(minimum, 1.0E-4D);
-        double maximumSquared = Math.max(maximum, 1.0E-4D) * Math.max(maximum, 1.0E-4D);
-        double distanceSquared = position.squareDistanceTo(player.posX, player.posY, player.posZ);
-        return (!hasMinimum || distanceSquared >= minimumSquared)
-                && (!hasMaximum || distanceSquared <= maximumSquared);
+        double minimumRadius = Math.max(minimum, 1.0E-4D);
+        double maximumRadius = Math.max(maximum, 1.0E-4D);
+        double distanceSquared = position.squareDistanceTo(entity.posX, entity.posY, entity.posZ);
+        return (!hasMinimum || distanceSquared >= minimumRadius * minimumRadius)
+                && (!hasMaximum || distanceSquared <= maximumRadius * maximumRadius);
     }
 
     private static boolean matchesRotation(Map<String, String> arguments, String minimumKey,
@@ -278,37 +347,37 @@ final class PlayerSelectors {
                 : actual >= minimum && actual <= maximum;
     }
 
-    private static EntityPlayerMP[] applyCountAndOrder(List<EntityPlayerMP> matchingPlayers,
-                                                       Map<String, String> arguments, String type,
-                                                       ICommandSender sender, Vec3 position) {
-        int count = getInt(arguments, "c", "a".equals(type) ? 0 : 1);
+    private static Entity[] applyCountAndOrder(List<Entity> matchingEntities,
+                                               Map<String, String> arguments, String selectorType,
+                                               ICommandSender sender, Vec3 position) {
+        int count = getInt(arguments, "c", "a".equals(selectorType) || "e".equals(selectorType) ? 0 : 1);
 
-        if ("r".equals(type)) {
-            Collections.shuffle(matchingPlayers);
+        if ("r".equals(selectorType)) {
+            Collections.shuffle(matchingEntities);
         } else {
-            Collections.sort(matchingPlayers, new Comparator<EntityPlayerMP>() {
+            Collections.sort(matchingEntities, new Comparator<Entity>() {
                 @Override
-                public int compare(EntityPlayerMP first, EntityPlayerMP second) {
+                public int compare(Entity first, Entity second) {
                     return Double.compare(first.getDistanceSq(position.xCoord, position.yCoord, position.zCoord),
                             second.getDistanceSq(position.xCoord, position.yCoord, position.zCoord));
                 }
             });
         }
 
-        EntityPlayerMP senderEntity = getCommandSenderEntity(sender);
-        if (senderEntity != null && count == 1 && !"r".equals(type) && matchingPlayers.contains(senderEntity)) {
-            matchingPlayers = new ArrayList<EntityPlayerMP>();
-            matchingPlayers.add(senderEntity);
+        Entity senderEntity = getCommandSenderEntity(sender);
+        if (senderEntity != null && count == 1 && !"r".equals(selectorType) && matchingEntities.contains(senderEntity)) {
+            matchingEntities = new ArrayList<Entity>();
+            matchingEntities.add(senderEntity);
         }
 
         if (count != 0) {
             if (count < 0) {
-                Collections.reverse(matchingPlayers);
+                Collections.reverse(matchingEntities);
             }
-            int limit = (int) Math.min(Math.abs((long) count), matchingPlayers.size());
-            matchingPlayers = new ArrayList<EntityPlayerMP>(matchingPlayers.subList(0, limit));
+            int limit = (int) Math.min(Math.abs((long) count), matchingEntities.size());
+            matchingEntities = new ArrayList<Entity>(matchingEntities.subList(0, limit));
         }
-        return matchingPlayers.toArray(new EntityPlayerMP[matchingPlayers.size()]);
+        return matchingEntities.toArray(new Entity[matchingEntities.size()]);
     }
 
     private static Vec3 getPositionFromArguments(Map<String, String> arguments, Vec3 defaultPosition) {
@@ -352,13 +421,26 @@ final class PlayerSelectors {
         return false;
     }
 
+    static boolean isSelector(String token) {
+        return TOKEN_PATTERN.matcher(token).matches();
+    }
+
     static int normalizeDegrees(int degrees) {
         return ((degrees % 360) + 360) % 360;
     }
 
-    static EntityPlayerMP getCommandSenderEntity(ICommandSender sender) {
-        if (sender instanceof EntityPlayerMP) {
-            return (EntityPlayerMP) sender;
+    static String normalizeEntityType(String value) {
+        int separator = value.indexOf(':');
+        return separator >= 0 ? value.substring(separator + 1) : value;
+    }
+
+    private static String stripNegation(String value) {
+        return value.startsWith("!") ? value.substring(1) : value;
+    }
+
+    static Entity getCommandSenderEntity(ICommandSender sender) {
+        if (sender instanceof Entity) {
+            return (Entity) sender;
         }
         if (sender instanceof EntityCommandSender) {
             return ((EntityCommandSender) sender).getCommandSenderEntity();
@@ -370,9 +452,9 @@ final class PlayerSelectors {
         if (sender instanceof PositionCommandSender) {
             return ((PositionCommandSender) sender).getCommandSenderPosition();
         }
-        if (sender instanceof EntityPlayerMP) {
-            EntityPlayerMP player = (EntityPlayerMP) sender;
-            return Vec3.createVectorHelper(player.posX, player.posY, player.posZ);
+        if (sender instanceof Entity) {
+            Entity entity = (Entity) sender;
+            return Vec3.createVectorHelper(entity.posX, entity.posY, entity.posZ);
         }
         ChunkCoordinates coordinates = sender.getPlayerCoordinates();
         return Vec3.createVectorHelper(coordinates.posX + 0.5D, coordinates.posY, coordinates.posZ + 0.5D);
@@ -401,7 +483,7 @@ final class PlayerSelectors {
             String key = separator < 0 ? entry : entry.substring(0, separator);
             String value = separator < 0 ? "" : entry.substring(separator + 1);
             if (!isValidArgument(key)) {
-                throw new CommandException("commands.generic.selector_argument", entry);
+                throw new CommandException("commands.catframe.execute.selector_argument", entry);
             }
             arguments.put(key, value);
         }

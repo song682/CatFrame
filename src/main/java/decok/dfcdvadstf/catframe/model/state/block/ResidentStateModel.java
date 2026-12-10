@@ -257,65 +257,26 @@ public final class ResidentStateModel implements BlockStateModel {
     /**
      * Particle icon resolution (model-driven, aligned with 26.1.2 BlockStateModel#particleMaterial).
      * <p>
-     * The bound root answers for the coordinate-free lane: variants use {@code metadata * 31} as the
+     * The bound root is the only particle resolver: variants use {@code metadata * 31} as the
      * selection seed with the meta-0 → {@code builtin/missing} fallback chain, multipart takes the
      * model of the <b>first resolvable case</b> (26.1.2 first-selector semantics, independent of the
-     * property matching result). Both are the root's own rules, so a redirecting block resolves
-     * through its target exactly as it renders.
+     * property matching result). A redirecting block resolves through its target exactly as it
+     * renders.
      * <p>
-     * {@link IBlockStateProvider} blocks keep the parsed-file chain below: their properties come
-     * from the block instance, which a root built without a typed definition cannot query.
+     * {@link IBlockStateProvider} blocks are asked through the same root with the provider's
+     * null-world property table, so particle selection does not grow a second resolver. A missing
+     * or failed root yields null, matching the high-version model-first contract.
      */
     @Override
-    public IIcon particleIcon(int metadata) {
-        // A redirecting block has no geometry of its own: its root answers for the target, and must
-        // do so even when the block also implements IBlockStateProvider (the provider's table
-        // belongs to this block, not to the target file).
-        if (unbakedRoot != null && (redirect != null || !(block instanceof IBlockStateProvider))) {
-            BlockStateModel rooted = unbakedRoot.bake(StateAddress.ofMeta(metadata), ModelBaker.DEFAULT_CONTEXT);
-            if (rooted != null) return rooted.particleIcon(metadata);
-        }
-        return particleFromParsedBlockstate(metadata);
-    }
-
-    /**
-     * Legacy particle chain over the parsed file, used for {@link IBlockStateProvider} blocks (and
-     * as the null-root fallback): property table from the provider (queried with a null world, the
-     * block may already be gone), variants with the meta-0 / {@code builtin/missing} fallback,
-     * multipart with the first resolvable case.
-     */
     @Nullable
-    private IIcon particleFromParsedBlockstate(int metadata) {
-        if (bs == null) return null;
-        BlockstateView view = BlockstateRepair.repair(bs, def, describeOwner());
-
-        if (view.hasVariants()) {
-            int seed = metadata * 31;
-            BlockstateJson.Variant variant = VariantSelector.select(view,
-                    resolveProps(null, 0, 0, 0, metadata), metadata, seed);
-            if (variant == null || variant.model == null) {
-                variant = VariantSelector.select(view, def != null
-                        ? VariantSelector.propsFromState(def.getStateFromMeta(0)) : null, 0, seed);
-            }
-            BlockStateModelPart part = (variant != null && variant.model != null)
-                    ? BakedModelCache.INSTANCE.get(
-                    BakedModelCache.buildKey(variant.model, variant.x, variant.y, variant.z, variant.uvlock))
-                    : BakedModelCache.INSTANCE.get(BakedModelCache.buildKey("builtin/missing", 0, 0, 0));
-            return ParticleIconResolver.fromPart(part);
-        }
-
-        if (view.hasMultipart()) {
-            for (BlockstateJson.MultipartCase mpc : view.multipart()) {
-                if (mpc.apply == null) continue;
-                BlockstateJson.Variant v = mpc.apply.getVariant(metadata * 31);
-                if (v != null && v.model != null) {
-                    BlockStateModelPart part = BakedModelCache.INSTANCE.get(
-                            BakedModelCache.buildKey(v.model, v.x, v.y, v.z, v.uvlock));
-                    return ParticleIconResolver.fromPart(part);
-                }
-            }
-        }
-        return null;
+    public IIcon particleIcon(int metadata) {
+        if (unbakedRoot == null) return null;
+        Map<String, String> props = resolveProps(null, 0, 0, 0, metadata);
+        StateAddress address = props != null
+                ? StateAddress.ofProps(props, metadata, 0, false)
+                : StateAddress.ofMeta(metadata);
+        BlockStateModel rooted = unbakedRoot.bake(address, ModelBaker.DEFAULT_CONTEXT);
+        return rooted != null ? rooted.particleIcon(metadata) : null;
     }
 
     // ==================== Property sources ====================

@@ -6,8 +6,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.IChatComponent;
+import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -25,10 +27,15 @@ import java.util.Locale;
  * argument list.
  * </p>
  * <p>
- * Limits of 1.7.10: selectors resolve players only (no {@code @e}); the sender
- * interface has no command-entity accessor, so {@code as} changes the sender
- * name only; coordinates are integer block positions; no {@code if}/{@code unless}
- * or {@code store} clauses.
+ * Player tokens accept plain names and modern {@code @p/@a/@r/@s} selectors,
+ * including range, count, gamemode, team, name, score and rotation arguments.
+ * </p>
+ * <p>
+ * Limits of 1.7.10: selectors resolve players only (no {@code @e}); CatFrame
+ * tracks the selected entity for {@code @s}, but vanilla commands still cannot
+ * receive a replacement {@code EntityPlayerMP} through {@code ICommandSender};
+ * coordinates are integer block positions; no {@code if}/{@code unless} or
+ * {@code store} clauses.
  * </p>
  * <p>
  * The {@code run} part goes through the server's own command manager, so any
@@ -82,14 +89,15 @@ public class CommandExecute extends CommandBase {
             if (index + 1 >= args.length) {
                 throw new WrongUsageException(getCommandUsage(sender));
             }
-            EntityPlayerMP[] targets = net.minecraft.command.PlayerSelector.matchPlayers(sender, args[index + 1]);
+            EntityPlayerMP[] targets = PlayerSelectors.resolve(sender, args[index + 1]);
             if (targets.length == 0) {
                 throw new PlayerNotFoundException();
             }
             for (EntityPlayerMP target : targets) {
                 ICommandSender next = AS.equals(sub)
-                        ? new RedirectedSender(sender, target.getCommandSenderName(), null, null)
-                        : new RedirectedSender(sender, null, target.getPlayerCoordinates(), target.worldObj);
+                        ? new RedirectedSender(sender, target.getCommandSenderName(), null, null, target)
+                        : new RedirectedSender(sender, null, target.getPlayerCoordinates(), target.worldObj, null,
+                                Vec3.createVectorHelper(target.posX, target.posY, target.posZ));
                 execute(next, args, index + 2);
             }
             return;
@@ -104,7 +112,8 @@ public class CommandExecute extends CommandBase {
                     coordinate(args[index + 1], base.posX),
                     coordinate(args[index + 2], base.posY),
                     coordinate(args[index + 3], base.posZ));
-            execute(new RedirectedSender(sender, null, position, null), args, index + 4);
+            execute(new RedirectedSender(sender, null, position, null, null,
+                    Vec3.createVectorHelper(position.posX, position.posY, position.posZ)), args, index + 4);
             return;
         }
 
@@ -143,7 +152,15 @@ public class CommandExecute extends CommandBase {
         if (args.length == 2) {
             String sub = args[0].toLowerCase(Locale.ROOT);
             if (AS.equals(sub) || AT.equals(sub)) {
-                return getListOfStringsMatchingLastWord(args, MinecraftServer.getServer().getAllUsernames());
+                List<String> suggestions = new ArrayList<String>();
+                suggestions.add("@p");
+                suggestions.add("@a");
+                suggestions.add("@r");
+                suggestions.add("@s");
+                for (String name : MinecraftServer.getServer().getAllUsernames()) {
+                    suggestions.add(name);
+                }
+                return getListOfStringsMatchingLastWord(args, suggestions.toArray(new String[suggestions.size()]));
             }
         }
         return null;
@@ -151,20 +168,32 @@ public class CommandExecute extends CommandBase {
 
     /**
      * Sender decorator: every method delegates to the original sender except the
-     * overridden name, position or world. Nested decorators compose naturally.
+     * overridden name, position, world or selector entity. Nested decorators
+     * compose naturally.
      */
-    private static final class RedirectedSender implements ICommandSender {
+    private static final class RedirectedSender implements ICommandSender,
+            PlayerSelectors.EntityCommandSender, PlayerSelectors.PositionCommandSender {
 
         private final ICommandSender base;
         private final String name;
         private final ChunkCoordinates position;
         private final World world;
+        private final EntityPlayerMP entity;
+        private final Vec3 positionVector;
 
-        RedirectedSender(ICommandSender base, String name, ChunkCoordinates position, World world) {
+        RedirectedSender(ICommandSender base, String name, ChunkCoordinates position, World world,
+                         EntityPlayerMP entity) {
+            this(base, name, position, world, entity, null);
+        }
+
+        RedirectedSender(ICommandSender base, String name, ChunkCoordinates position, World world,
+                         EntityPlayerMP entity, Vec3 positionVector) {
             this.base = base;
             this.name = name;
             this.position = position;
             this.world = world;
+            this.entity = entity;
+            this.positionVector = positionVector;
         }
 
         @Override
@@ -195,6 +224,16 @@ public class CommandExecute extends CommandBase {
         @Override
         public World getEntityWorld() {
             return world != null ? world : base.getEntityWorld();
+        }
+
+        @Override
+        public EntityPlayerMP getCommandSenderEntity() {
+            return entity != null ? entity : PlayerSelectors.getCommandSenderEntity(base);
+        }
+
+        @Override
+        public Vec3 getCommandSenderPosition() {
+            return positionVector != null ? positionVector : PlayerSelectors.getCommandSenderPosition(base);
         }
     }
 }

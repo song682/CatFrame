@@ -22,7 +22,7 @@ public class GuiTextureStitchHandler {
 
     @SubscribeEvent
     public void onTextureStitchPre(TextureStitchEvent.Pre event) {
-        if (event.map.getTextureType() != 0) {
+        if (event.map.skipFirst || event.map.getTextureType() != 0) {
             return;
         }
         MinecraftForge.EVENT_BUS.post(new GuiTextureStitchEvent.Pre());
@@ -31,7 +31,7 @@ public class GuiTextureStitchHandler {
 
     @SubscribeEvent
     public void onTextureStitchPost(TextureStitchEvent.Post event) {
-        if (event.map.getTextureType() != 1) {
+        if (event.map.skipFirst || event.map.getTextureType() != 1) {
             return;
         }
         MinecraftForge.EVENT_BUS.post(new GuiTextureStitchEvent.Post());

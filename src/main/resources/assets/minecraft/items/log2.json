@@ -4,7 +4,7 @@
         "property": "catframe:meta",
         "fallback": {
             "type": "minecraft:model",
-            "model": "minecraft:block/log2"
+            "model": "minecraft:block/acacia_log"
         },
         "cases": [
             {

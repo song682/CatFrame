@@ -104,6 +104,10 @@ public final class VanillaStateDefinitions {
         // Crop age
         public static final Property<String> AGE = StateDefinitions.stringProp("age", "0", "1", "2", "3", "4", "5",
                         "6", "7");
+        // Sugar cane uses the full meta nibble for growth (0-15), unlike the 0-7 crops.
+        public static final Property<String> REEDS_AGE = StateDefinitions.stringProp("age",
+                        "0", "1", "2", "3", "4", "5", "6", "7",
+                        "8", "9", "10", "11", "12", "13", "14", "15");
 
         // Hopper
         public static final Property<Direction> HOPPER_FACING = EnumProperty.create("facing", Direction.class,
@@ -575,7 +579,10 @@ public final class VanillaStateDefinitions {
                 cropAge(Blocks.potatoes);
                 cropAge(Blocks.melon_stem);
                 cropAge(Blocks.pumpkin_stem);
-                cropAge(Blocks.reeds);
+                BlockStateDefinition<Block> reedsDef = new BlockStateDefinition.Builder<>(Blocks.reeds)
+                                .add(REEDS_AGE)
+                                .create();
+                Models.register(Blocks.reeds).states(reedsDef).register();
         }
 
         private static void cropAge(Block block) {

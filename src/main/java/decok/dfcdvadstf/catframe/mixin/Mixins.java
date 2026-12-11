@@ -32,6 +32,7 @@ public enum Mixins implements IMixins {
         /** Render pipeline interception: block rendering and chunk compile hooks. */
         RENDERING(Side.CLIENT,
                 "middle.render.MixinRenderBlocks",
+                "middle.render.MixinTextureMapAccessor",
                 "middle.render.MixinWorldRenderer",
                 "middle.render.MixinBlock",
                 "middle.render.MixinEntityDiggingFX",

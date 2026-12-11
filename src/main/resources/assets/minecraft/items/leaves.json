@@ -4,7 +4,7 @@
         "property": "catframe:meta",
         "fallback": {
             "type": "minecraft:model",
-            "model": "minecraft:block/leave"
+            "model": "minecraft:block/oak_leaves"
         },
         "cases": [
             {

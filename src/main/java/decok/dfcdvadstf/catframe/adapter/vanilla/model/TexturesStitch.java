@@ -3,6 +3,7 @@ package decok.dfcdvadstf.catframe.adapter.vanilla.model;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import decok.dfcdvadstf.catframe.mixin.middle.render.MixinTextureMapAccessor;
 import decok.dfcdvadstf.catframe.model.ModelManagerDataLoader;
 import decok.dfcdvadstf.catframe.model.VanillaTextureTracker;
 import decok.dfcdvadstf.catframe.model.render.extension.LeavesGraphicsExtension;
@@ -15,7 +16,7 @@ public class TexturesStitch {
     @SubscribeEvent
     @SideOnly(Side.CLIENT)
     public void onTextureStitchPre(TextureStitchEvent.Pre event) {
-        if (event.map.skipFirst) return;
+        if (((MixinTextureMapAccessor) event.map).getSkipFirst()) return;
         if (event.map.getTextureType() == 0) {
             // Incremental model discovery at the platform sync point: the first block-atlas
             // stitch fires after ALL mods' preInit, the second (refreshResources) after the
@@ -45,7 +46,7 @@ public class TexturesStitch {
     @SubscribeEvent
     @SideOnly(Side.CLIENT)
     public void onTextureStitchPost(TextureStitchEvent.Post event) {
-        if (event.map.skipFirst) return;
+        if (((MixinTextureMapAccessor) event.map).getSkipFirst()) return;
         if (event.map.getTextureType() == 0) {
             // Collect IIcon references and bake models
             VanillaTextureTracker.onTextureStitchPost(event.map);

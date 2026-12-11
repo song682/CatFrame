@@ -1,6 +1,6 @@
 {
     "model": {
-        "type": "minecraft:item",
+        "type": "minecraft:model",
         "model": "minecraft:item/record_11"
     }
 }

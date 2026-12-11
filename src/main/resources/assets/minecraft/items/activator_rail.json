@@ -1,6 +1,6 @@
 {
     "model": {
-        "type": "minecraft:item/generated",
+        "type": "minecraft:model",
         "model": "minecraft:item/activator_rail"
     }
 }

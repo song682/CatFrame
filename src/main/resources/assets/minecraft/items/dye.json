@@ -4,7 +4,7 @@
         "property": "catframe:meta",
         "fallback": {
             "type": "minecraft:model",
-            "model": "minecraft:item/dye"
+            "model": "minecraft:item/dye_white"
         },
         "cases": [
             {

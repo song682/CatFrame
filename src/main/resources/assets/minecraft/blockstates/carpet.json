@@ -24,7 +24,7 @@
         "color=gray": {
             "model": "minecraft:block/gray_carpet"
         },
-        "color=silver": {
+        "color=light_gray": {
             "model": "minecraft:block/light_gray_carpet"
         },
         "color=cyan": {

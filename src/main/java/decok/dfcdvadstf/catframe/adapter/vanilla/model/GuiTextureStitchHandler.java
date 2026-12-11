@@ -3,6 +3,7 @@ package decok.dfcdvadstf.catframe.adapter.vanilla.model;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import decok.dfcdvadstf.catframe.mixin.middle.render.MixinTextureMapAccessor;
 import decok.dfcdvadstf.catframe.resources.atlas.TextureMapRegistry;
 import decok.dfcdvadstf.catframe.ui.GuiTextureStitchEvent;
 import net.minecraftforge.client.event.TextureStitchEvent;
@@ -22,7 +23,7 @@ public class GuiTextureStitchHandler {
 
     @SubscribeEvent
     public void onTextureStitchPre(TextureStitchEvent.Pre event) {
-        if (event.map.skipFirst || event.map.getTextureType() != 0) {
+        if (((MixinTextureMapAccessor) event.map).getSkipFirst() || event.map.getTextureType() != 0) {
             return;
         }
         MinecraftForge.EVENT_BUS.post(new GuiTextureStitchEvent.Pre());
@@ -31,7 +32,7 @@ public class GuiTextureStitchHandler {
 
     @SubscribeEvent
     public void onTextureStitchPost(TextureStitchEvent.Post event) {
-        if (event.map.skipFirst || event.map.getTextureType() != 1) {
+        if (((MixinTextureMapAccessor) event.map).getSkipFirst() || event.map.getTextureType() != 1) {
             return;
         }
         MinecraftForge.EVENT_BUS.post(new GuiTextureStitchEvent.Post());

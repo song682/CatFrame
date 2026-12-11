@@ -180,7 +180,7 @@ public class VanillaTextureTracker {
         registeredBlockKeys.clear(); // Rebuild diagnostic key set each stitch cycle
         for (String texturePath : pendingTextures) {
             String iconName = toVanillaKey(texturePath, false);
-            if (iconName != null && !iconName.isEmpty()) {
+            if (iconName != null && !iconName.isEmpty() && !"missingno".equals(iconName)) {
                 map.registerIcon(iconName);
                 registeredBlockKeys.add(iconName);
             }
@@ -195,7 +195,7 @@ public class VanillaTextureTracker {
         registeredItemKeys.clear(); // Rebuild diagnostic key set each stitch cycle
         for (String texturePath : pendingItemTextures) {
             String iconName = toVanillaKey(texturePath, true);
-            if (iconName != null && !iconName.isEmpty()) {
+            if (iconName != null && !iconName.isEmpty() && !"missingno".equals(iconName)) {
                 map.registerIcon(iconName);
                 registeredItemKeys.add(iconName);
             }

@@ -222,27 +222,30 @@ public class AsyncBakePipeline {
      */
     @Nullable
     private static Plan plan(@Nullable Map<String, IIcon> iconMap, BakeScope scope) {
-        // 1. Collect only the dependency lane owned by the completed atlas.
-        Set<String> modelPaths = new LinkedHashSet<>();
+        // Blockstate variants may request any common Y rotation; item models never rotate.
+        Set<String> blockPaths = new LinkedHashSet<>();
+        Set<String> itemPaths = new LinkedHashSet<>();
         if (scope == BakeScope.BLOCKS || scope == BakeScope.ALL) {
-            modelPaths.addAll(collectBlockModelPaths());
+            blockPaths.addAll(collectBlockModelPaths());
         }
         if (scope == BakeScope.ITEMS || scope == BakeScope.ALL) {
-            modelPaths.addAll(collectItemModelPaths());
+            itemPaths.addAll(collectItemModelPaths());
         }
-        if (modelPaths.isEmpty()) {
+        if (blockPaths.isEmpty() && itemPaths.isEmpty()) {
             CatFrame.logger.info("[AsyncBake] no models to bake, skip");
             return null;
         }
 
-        // 2. Topological sort
-        List<String> sorted = ModelResolver.topologicalSort(modelPaths);
+        List<BakeTask> tasks = new ArrayList<>();
+        if (!blockPaths.isEmpty()) {
+            tasks.addAll(generateTasks(ModelResolver.topologicalSort(blockPaths), iconMap, true));
+        }
+        if (!itemPaths.isEmpty()) {
+            tasks.addAll(generateTasks(ModelResolver.topologicalSort(itemPaths), iconMap, false));
+        }
 
-        // 3. Generate bake tasks (each model × common rotation combinations)
-        List<BakeTask> tasks = generateTasks(sorted, iconMap);
-
-        CatFrame.logger.info("[AsyncBake] dispatching {} {} bake tasks for {} models",
-                tasks.size(), scope, modelPaths.size());
+        CatFrame.logger.info("[AsyncBake] dispatching {} {} bake tasks for {} block / {} item models",
+                tasks.size(), scope, blockPaths.size(), itemPaths.size());
 
         return new Plan(tasks, System.nanoTime());
     }
@@ -394,17 +397,18 @@ public class AsyncBakePipeline {
     }
 
     /**
-     * Generates bake tasks for each model (including common rotation combinations).
+     * Generates bake tasks. Block models get the common blockstate Y rotations; item models are
+     * only ever addressed with an identity rotation and therefore get one task each.
      */
-    private static List<BakeTask> generateTasks(List<String> sortedPaths, @Nullable Map<String, IIcon> iconMap) {
+    private static List<BakeTask> generateTasks(List<String> sortedPaths,
+                                                @Nullable Map<String, IIcon> iconMap,
+                                                boolean blockRotations) {
         List<BakeTask> tasks = new ArrayList<>();
         float[] rotations = {0, 90, 180, 270};
 
         for (String path : sortedPaths) {
-            // Base bake (no rotation)
             tasks.add(new BakeTask(path, 0, 0, 0, iconMap));
-
-            // Y-axis rotations
+            if (!blockRotations) continue;
             for (float rotY : rotations) {
                 if (rotY != 0) {
                     tasks.add(new BakeTask(path, 0, rotY, 0, iconMap));

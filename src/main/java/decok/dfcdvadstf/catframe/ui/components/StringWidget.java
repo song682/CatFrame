@@ -194,12 +194,12 @@ public class StringWidget extends AbstractStringWidget {
         }
         if (this.textOverflow == TextOverflow.SCROLLING
                 && this.maxWidth > 0 && this.cachedTextWidth > this.maxWidth) {
-            this.renderScrolling(lines.get(0));
+            this.renderScrolling(graphics, lines.get(0));
             return;
         }
         int lineY = this.y;
         for (String line : lines) {
-            drawLine(line, x, lineY);
+            drawLine(graphics, line, x, lineY);
             lineY += getFont().FONT_HEIGHT;
         }
     }
@@ -208,12 +208,8 @@ public class StringWidget extends AbstractStringWidget {
      * Draws one line at the given position, with or without the shadow as configured by
      * {@link #setShadow(boolean)}.
      */
-    private void drawLine(String text, int x, int y) {
-        if (shadow) {
-            getFont().drawStringWithShadow(text, x, y, color);
-        } else {
-            getFont().drawString(text, x, y, color);
-        }
+    private void drawLine(GuiGraphicsExtractor graphics, String text, int x, int y) {
+        graphics.text(getFont(), text, x, y, color, shadow);
     }
 
     /**
@@ -222,7 +218,7 @@ public class StringWidget extends AbstractStringWidget {
      * combined with {@code ActiveTextCollector#defaultScrollingHelper} (the overflowing
      * branch only — {@code StringWidget} never enters the centred branch).
      */
-    private void renderScrolling(String text) {
+    private void renderScrolling(GuiGraphicsExtractor graphics, String text) {
         int left = this.x + TEXT_MARGIN;
         int right = this.x + getWidth() - TEXT_MARGIN;
         int top = this.y;
@@ -231,57 +227,35 @@ public class StringWidget extends AbstractStringWidget {
         if (available <= 0) {
             // Narrower than the two insets: the scrolling box would be empty, so the text is
             // cut to the reported width instead of silently disappearing.
-            drawLine(scrollingFallback(text, getWidth(), this.splitter), this.x, this.y);
+            drawLine(graphics, scrollingFallback(text, getWidth(), this.splitter), this.x, this.y);
             return;
         }
         int maxPosition = this.cachedTextWidth - available;
         int offset = scrollingOffset(maxPosition, Minecraft.getSystemTime());
         int drawX = left - offset;
 
-        // Scissor rectangles are framebuffer pixels with a bottom-left origin, so the
-        // GUI-scale geometry is scaled here (same recipe as AbstractTextAreaWidget).
-        Minecraft mc = Minecraft.getMinecraft();
-        int scaleFactor = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
-        // A container (AbstractScrollArea, AbstractTextAreaWidget) may already be clipping this
-        // widget, so the previous box and the enabled state are restored instead of switching
-        // the test off unconditionally — otherwise every later sibling would lose its clip.
-        boolean scissorWasEnabled = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-        IntBuffer previousBox = null;
-        if (scissorWasEnabled) {
-            previousBox = BufferUtils.createIntBuffer(16);
-            GL11.glGetInteger(GL11.GL_SCISSOR_BOX, previousBox);
-        }
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        int[] box = scissorBox(left, top, right, bottom, scaleFactor, mc.displayHeight);
-        GL11.glScissor(box[0], box[1], box[2], box[3]);
-        drawLine(text, drawX, this.y);
-        if (previousBox != null) {
-            GL11.glScissor(previousBox.get(0), previousBox.get(1), previousBox.get(2), previousBox.get(3));
-        } else {
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        }
+        // The scissor region is recorded with the text state, and regions pushed by an enclosing
+        // container intersect with it, so the previous clip stays in effect without touching the
+        // GL scissor box directly.
+        int[] area = scissorArea(left, top, right, bottom);
+        graphics.enableScissor(area[0], area[1], area[0] + area[2], area[1] + area[3]);
+        drawLine(graphics, text, drawX, this.y);
+        graphics.disableScissor();
     }
 
     /**
-     * Framebuffer scissor box for the scrolling area, as {@code {x, y, width, height}} with
-     * the bottom-left origin {@code glScissor} expects. Pure, so the GUI-to-framebuffer
-     * conversion and the {@link #SHADOW_OVERHANG} allowance are testable without a GL context.
+     * GUI-space scissor area for the scrolling box, as {@code {left, top, width, height}}, with one
+     * extra pixel below the bottom edge so the shadow row is not shaved. Pure, so the
+     * {@link #SHADOW_OVERHANG} allowance stays testable without a GL context.
      *
-     * @param left         left edge in GUI coordinates
-     * @param top          top edge in GUI coordinates
-     * @param right        right edge in GUI coordinates
-     * @param bottom       bottom edge in GUI coordinates (the shadow row starts here)
-     * @param scaleFactor  GUI scale factor
-     * @param displayHeight framebuffer height in pixels
-     * @return the four scissor values to hand to {@code glScissor}
+     * @param left   left edge in GUI coordinates
+     * @param top    top edge in GUI coordinates
+     * @param right  right edge in GUI coordinates
+     * @param bottom bottom edge in GUI coordinates (the shadow row starts here)
+     * @return the GUI-space scissor rectangle as {@code {left, top, width, height}}
      */
-    static int[] scissorBox(int left, int top, int right, int bottom, int scaleFactor, int displayHeight) {
-        return new int[] {
-                left * scaleFactor,
-                displayHeight - (bottom + SHADOW_OVERHANG) * scaleFactor,
-                (right - left) * scaleFactor,
-                (bottom - top + SHADOW_OVERHANG) * scaleFactor
-        };
+    static int[] scissorArea(int left, int top, int right, int bottom) {
+        return new int[] { left, top, right - left, bottom - top + SHADOW_OVERHANG };
     }
 
     /**

@@ -146,7 +146,7 @@ public class MultiLineTextWidget extends AbstractStringWidget {
             if (this.centered) {
                 lineX += (reportedWidth - Math.round(this.splitter.stringWidth(line))) / 2;
             }
-            getFont().drawStringWithShadow(line, lineX, lineY, DEFAULT_COLOR);
+            graphics.text(getFont(), line, lineX, lineY, DEFAULT_COLOR, true);
             lineY += getFont().FONT_HEIGHT;
         }
     }

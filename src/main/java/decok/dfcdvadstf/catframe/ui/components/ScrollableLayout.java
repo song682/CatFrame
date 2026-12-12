@@ -203,14 +203,14 @@ public class ScrollableLayout implements Layout {
             // Re-collect children in case layout changed
             collectChildren();
 
-            enableScissor();
+            enableScissor(graphics);
             for (GuiEventListener child : childGuiScreenEvents) {
                 if (child instanceof Renderable) {
                     ((Renderable) child).extractRenderState(graphics,
                             mouseX, mouseY, partialTicks);
                 }
             }
-            disableScissor();
+            disableScissor(graphics);
 
             renderScrollbar(graphics, mouseX, mouseY);
         }

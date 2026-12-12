@@ -158,16 +158,14 @@ public class StringWidgetOverflowTest {
     }
 
     @Test
-    public void scissorBoxCoversTheShadowRowBelowTheLine() {
-        int[] box = StringWidget.scissorBox(10, 20, 60, 29, 2, 400);
+    public void scissorAreaCoversTheShadowRowBelowTheLine() {
+        int[] area = StringWidget.scissorArea(10, 20, 60, 29);
 
-        assertEquals(20, box[0]);
+        assertEquals(10, area[0]);
+        assertEquals(20, area[1]);
+        assertEquals(50, area[2]);
         // one extra pixel below the bottom edge so the shadow drawn at y + 1 is not shaved
-        assertEquals(400 - (29 + 1) * 2, box[1]);
-        assertEquals((60 - 10) * 2, box[2]);
-        assertEquals((29 - 20 + 1) * 2, box[3]);
-        // the top edge stays where the widget's top is: y + height == displayHeight - top * scale
-        assertEquals(400 - 20 * 2, box[1] + box[3]);
+        assertEquals(29 - 20 + 1, area[3]);
     }
 
     @Test

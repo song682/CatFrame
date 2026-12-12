@@ -77,29 +77,20 @@ public class WaitingPanel extends AbstractWidget {
         int screenHeight = sr.getScaledHeight();
 
         // 1. Full-screen semi-transparent overlay
-        GuiDrawing.drawRect(0, 0, screenWidth, screenHeight, OVERLAY_COLOR);
+        graphics.fill(0, 0, screenWidth, screenHeight, OVERLAY_COLOR);
 
         // 2. Calculate panel position (centred)
         int panelX = (screenWidth - PANEL_WIDTH) / 2;
         int panelY = (screenHeight - PANEL_HEIGHT) / 2;
 
-        // 3. Draw panel background
-        GL11.glDisable(GL11.GL_TEXTURE_2D);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        // 3. Panel background and border
+        graphics.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, PANEL_BG_COLOR);
+        graphics.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + 1, PANEL_BORDER_COLOR);
+        graphics.fill(panelX, panelY + PANEL_HEIGHT - 1, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, PANEL_BORDER_COLOR);
+        graphics.fill(panelX, panelY, panelX + 1, panelY + PANEL_HEIGHT, PANEL_BORDER_COLOR);
+        graphics.fill(panelX + PANEL_WIDTH - 1, panelY, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, PANEL_BORDER_COLOR);
 
-        // Panel fill
-        GuiDrawing.drawRect(panelX, panelY, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, PANEL_BG_COLOR);
-
-        // Panel border
-        GuiDrawing.drawRect(panelX, panelY, panelX + PANEL_WIDTH, panelY + 1, PANEL_BORDER_COLOR);
-        GuiDrawing.drawRect(panelX, panelY + PANEL_HEIGHT - 1, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, PANEL_BORDER_COLOR);
-        GuiDrawing.drawRect(panelX, panelY, panelX + 1, panelY + PANEL_HEIGHT, PANEL_BORDER_COLOR);
-        GuiDrawing.drawRect(panelX + PANEL_WIDTH - 1, panelY, panelX + PANEL_WIDTH, panelY + PANEL_HEIGHT, PANEL_BORDER_COLOR);
-
-        GL11.glEnable(GL11.GL_TEXTURE_2D);
-
-        // 4. Draw text
+        // 4. Text
         FontRenderer font = mc.fontRenderer;
         String msgStr = message != null ? message.getString() : "";
         String dotsText = LoadingDotsText.get(System.currentTimeMillis());
@@ -109,7 +100,7 @@ public class WaitingPanel extends AbstractWidget {
         int textX = panelX + (PANEL_WIDTH - textWidth) / 2;
         int textY = panelY + (PANEL_HEIGHT - font.FONT_HEIGHT) / 2;
 
-        font.drawStringWithShadow(fullText, textX, textY, TEXT_COLOR);
+        graphics.text(font, fullText, textX, textY, TEXT_COLOR, true);
     }
 
     // ──── Input blocking ────

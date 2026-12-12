@@ -35,7 +35,9 @@ import decok.dfcdvadstf.catframe.world.tooltip.TooltipComponent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.item.ItemStack;
@@ -217,23 +219,69 @@ public class GuiGraphicsExtractor {
         if (!ModelRegistry.hasItemModel(stack.getItem())
                 && SpecialRenderRegistry.getProvider(stack.getItem()) == null) return;
 
-        float[] pose;
+        boolean queuedForPip;
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x, y, GUI_ITEM_Z);
             // Oversized items leave through the PiP channel
-            if (deferOversizedGuiItem(stack)) return;
-            pose = captureModelViewMatrix();
+            queuedForPip = deferOversizedGuiItem(stack);
         } finally {
             GL11.glPopMatrix();
         }
+        if (queuedForPip) return;
 
+        recordItemDraw(stack, x, y, false);
+    }
+
+    /**
+     * Records a vanilla item draw — items the CatFrame model pipeline does not own.
+     * <p>
+     * Replayed through {@code RenderItem} at flush time, so a non-CatFrame icon keeps its layer
+     * relative to the surrounding elements instead of being painted during collection.
+     * </p>
+     */
+    public void vanillaItem(ItemStack stack, int x, int y) {
+        if (stack == null || stack.getItem() == null) return;
+        recordItemDraw(stack, x, y, true);
+    }
+
+    /** Records (or, outside a frame, immediately draws) one GUI item. */
+    private void recordItemDraw(ItemStack stack, int x, int y, boolean vanilla) {
+        GuiPose snapshot = pose.copy();
         if (!this.frameActive) {
             // No end-of-frame pass on this path (draws outside a screen frame) — draw right here.
-            drawItemModel(stack, pose);
+            drawItemAt(stack, snapshot, x, y, vanilla);
             return;
         }
-        renderState.addElement(new DeferredItemRenderState(stack, pose, scissorStack.peek()));
+        renderState.addElement(new DeferredItemRenderState(
+                stack, snapshot, x, y, vanilla, scissorStack.peek()));
+    }
+
+    /**
+     * Draws one item under {@code pose}, translated to the slot origin.
+     * <p>The caller owns the GL state; only the modelview matrix is pushed here.</p>
+     */
+    private static void drawItemAt(ItemStack stack, GuiPose pose, int x, int y, boolean vanilla) {
+        GL11.glMatrixMode(GL11.GL_MODELVIEW);
+        GL11.glPushMatrix();
+        try {
+            pose.applyToModelView();
+            GL11.glTranslatef(x, y, GUI_ITEM_Z);
+            if (vanilla) {
+                Minecraft mc = Minecraft.getMinecraft();
+                RenderHelper.enableGUIStandardItemLighting();
+                try {
+                    RenderItem.getInstance().renderItemAndEffectIntoGUI(
+                            mc.fontRenderer, mc.getTextureManager(), stack, 0, 0);
+                } finally {
+                    RenderHelper.disableStandardItemLighting();
+                }
+            } else {
+                getInstance().drawItemModel(stack, null);
+            }
+        } finally {
+            GL11.glPopMatrix();
+        }
     }
 
     /**
@@ -343,13 +391,17 @@ public class GuiGraphicsExtractor {
     private static final class DeferredItemRenderState extends GuiElementRenderState {
 
         private final ItemStack stack;
-        private final float[] pose;
+        private final int x;
+        private final int y;
+        private final boolean vanilla;
 
-        DeferredItemRenderState(ItemStack stack, float[] pose, @Nullable ScreenRectangle scissorArea) {
-            super(new ScreenRectangle(Math.round(pose[12]), Math.round(pose[13]), 16, 16),
-                    scissorArea, new GuiPose());
+        DeferredItemRenderState(ItemStack stack, GuiPose pose, int x, int y, boolean vanilla,
+                                @Nullable ScreenRectangle scissorArea) {
+            super(new ScreenRectangle(x, y, 16, 16).transformAxisAligned(pose), scissorArea, pose);
             this.stack = stack;
-            this.pose = pose;
+            this.x = x;
+            this.y = y;
+            this.vanilla = vanilla;
         }
 
         @Override
@@ -375,7 +427,7 @@ public class GuiGraphicsExtractor {
 
         @Override
         public void replay() {
-            GuiGraphicsExtractor.getInstance().drawItemModel(stack, pose);
+            drawItemAt(stack, pose(), x, y, vanilla);
         }
     }
 

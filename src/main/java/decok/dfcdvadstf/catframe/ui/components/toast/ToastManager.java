@@ -255,11 +255,11 @@ public class ToastManager {
                 return;
             }
 
-            GL11.glPushMatrix();
-            GL11.glTranslatef(
+            GuiGraphicsExtractor graphics = GuiGraphicsExtractor.getInstance();
+            graphics.pose().push();
+            graphics.pose().translate(
                 toast.xPos(screenWidth, visiblePortion),
-                toast.yPos(screenHeight, firstSlotIndex),
-                0.0F
+                toast.yPos(screenHeight, firstSlotIndex)
             );
 
             // Set the toast position for Component rendering
@@ -267,9 +267,9 @@ public class ToastManager {
             toast.setY(0);
             // Driven through the unified Renderable entry, consistent with the
             // component render pipeline.
-            toast.extractRenderState(GuiGraphicsExtractor.getInstance(), mouseX, mouseY, 0);
+            toast.extractRenderState(graphics, mouseX, mouseY, 0);
 
-            GL11.glPopMatrix();
+            graphics.pose().pop();
         }
     }
 }

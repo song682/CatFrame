@@ -233,7 +233,7 @@ public class CyclingArea<T> extends AbstractWidget {
         int textColor = active ? (isHovered ? 0xFFFFFF55 : 0xFFFFFF) : 0x888888;
         int textX = x + (width - font.getStringWidth(displayText)) / 2;
         int textY = y + (height - font.FONT_HEIGHT) / 2;
-        font.drawStringWithShadow(displayText, textX, textY, textColor);
+        graphics.text(font, displayText, textX, textY, textColor, true);
     }
 
     // ──── Builder ────

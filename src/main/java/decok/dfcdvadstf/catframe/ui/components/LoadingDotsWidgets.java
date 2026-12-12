@@ -35,11 +35,11 @@ public class LoadingDotsWidgets extends AbstractWidget.WithInactiveMessage {
         int centerX = this.getX() + this.getWidth() / 2;
         int centerY = this.getY() + this.getHeight() / 2;
         Text message = this.getMessage();
-        FontHelper.draw(message, centerX - FontHelper.width(message) / 2, centerY - 9);
+        FontHelper.draw(graphics, message, centerX - FontHelper.width(message) / 2, centerY - 9, null);
 
         String dots = LoadingDotsText.get(Minecraft.getSystemTime());
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
-        font.drawStringWithShadow(dots, centerX - font.getStringWidth(dots) / 2, centerY + 9, -8355712);
+        graphics.text(font, dots, centerX - font.getStringWidth(dots) / 2, centerY + 9, -8355712, true);
     }
 
     @Override

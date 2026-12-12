@@ -68,7 +68,7 @@ public abstract class Button extends AbstractButton {
 
         int textX = x + (width - font.getStringWidth(text)) / 2;
         int textY = y + (height - font.FONT_HEIGHT) / 2;
-        font.drawStringWithShadow(text, textX, textY, textColor);
+        graphics.text(font, text, textX, textY, textColor, true);
     }
 
     // ──── OnPress callback ────

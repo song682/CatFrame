@@ -251,7 +251,7 @@ public abstract class SpriteIconedButton extends Button {
                 textColor = TEXT_COLOR_ENABLED;
             }
             int textY = y + (height - font.FONT_HEIGHT) / 2;
-            font.drawStringWithShadow(text, textX, textY, textColor);
+            graphics.text(font, text, textX, textY, textColor, true);
 
             // Icon vertically centred on the right side of the button
             int ix = x + width - spriteWidth - 2;

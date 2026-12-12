@@ -257,9 +257,9 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
 
         renderBackground(graphics, mouseX, mouseY, partialTicks);
 
-        enableScissor();
+        enableScissor(graphics);
         renderListItems(graphics, mouseX, mouseY, partialTicks);
-        disableScissor();
+        disableScissor(graphics);
 
         renderSeparators();
         renderScrollbar(graphics, mouseX, mouseY);
@@ -269,7 +269,7 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
      * Render the list background. Default is a dark fill.
      */
     protected void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
-        GuiDrawing.drawRect(getX(), getY(), getRight(), getBottom(), 0xFF000000);
+        graphics.fill(getX(), getY(), getRight(), getBottom(), 0xFF000000);
     }
 
     /**
@@ -289,7 +289,7 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
     protected void renderItem(GuiGraphicsExtractor graphics, E entry, int mouseX, int mouseY, float partialTicks) {
         if (entriesCanBeSelected() && selected == entry) {
             int outlineColor = isFocused() ? 0xFFFFFFFF : 0xFF808000;
-            renderSelection(entry, outlineColor);
+            renderSelection(graphics, entry, outlineColor);
         }
         boolean isHovered = Objects.equals(hovered, entry);
         entry.renderContent(mouseX, mouseY, isHovered, partialTicks);
@@ -298,15 +298,15 @@ public abstract class AbstractSelectionList<E extends AbstractSelectionList.Entr
     /**
      * Render selection highlight around an entry.
      */
-    protected void renderSelection(E entry, int outlineColor) {
+    protected void renderSelection(GuiGraphicsExtractor graphics, E entry, int outlineColor) {
         int x0 = entry.getX();
         int y0 = entry.getY();
         int x1 = x0 + entry.getWidth();
         int y1 = y0 + entry.getHeight();
         // Outer outline
-        GuiDrawing.drawRect(x0, y0, x1, y1, outlineColor);
+        graphics.fill(x0, y0, x1, y1, outlineColor);
         // Inner fill
-        GuiDrawing.drawRect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, 0xFF000000);
+        graphics.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, 0xFF000000);
     }
 
     /**

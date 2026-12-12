@@ -1,5 +1,6 @@
 package decok.dfcdvadstf.catframe.ui.components.toast;
 
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.item.ItemStack;
 
@@ -61,15 +62,15 @@ public class ItemToast extends BaseToast {
     }
 
     @Override
-    protected void renderContent(FontRenderer fontRenderer, long fullyVisibleForMs) {
+    protected void renderContent(GuiGraphicsExtractor graphics, FontRenderer fontRenderer, long fullyVisibleForMs) {
         int textX = getContentLeft();
 
-        // Render title
-        fontRenderer.drawString(title, textX, 10, 0xFFFFFF);
+        // Title
+        graphics.text(fontRenderer, title, textX, 10, 0xFFFFFF, false);
 
-        // Render description
+        // Description
         if (description != null) {
-            fontRenderer.drawString(description, textX, 24, 0xAAAAAA);
+            graphics.text(fontRenderer, description, textX, 24, 0xAAAAAA, false);
         }
     }
 }

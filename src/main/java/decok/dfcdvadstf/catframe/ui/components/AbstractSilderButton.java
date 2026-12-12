@@ -101,8 +101,8 @@ public abstract class AbstractSilderButton extends AbstractWidget.WithInactiveMe
             offset = MathHelper.clamp_int(offset, available - textWidth, 0);
         }
         int textY = this.y + (this.height - font.FONT_HEIGHT) / 2;
-        font.drawStringWithShadow(text, this.x + TEXT_MARGIN + offset, textY,
-                this.active ? TEXT_COLOR_ENABLED : TEXT_COLOR_DISABLED);
+        graphics.text(font, text, this.x + TEXT_MARGIN + offset, textY,
+                this.active ? TEXT_COLOR_ENABLED : TEXT_COLOR_DISABLED, true);
     }
 
     /**

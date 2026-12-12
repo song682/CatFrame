@@ -153,8 +153,14 @@ public class MultilineEditBox extends AbstractTextAreaWidget {
         if (value.isEmpty() && !isFocused()) {
             // Placeholder hint, wrapped like real contents.
             if (!this.placeholder.isEmpty()) {
-                this.font.drawSplitString(this.placeholder, getInnerLeft(), getInnerTop(),
-                        this.width - this.totalInnerPadding(), PLACEHOLDER_TEXT_COLOR);
+                int lineY = getInnerTop();
+                @SuppressWarnings("unchecked")
+                java.util.List<String> wrapped = this.font.listFormattedStringToWidth(
+                        this.placeholder, this.width - this.totalInnerPadding());
+                for (String line : wrapped) {
+                    graphics.text(this.font, line, getInnerLeft(), lineY, PLACEHOLDER_TEXT_COLOR, false);
+                    lineY += this.font.FONT_HEIGHT;
+                }
             }
             return;
         }
@@ -176,21 +182,21 @@ public class MultilineEditBox extends AbstractTextAreaWidget {
                     String textBeforeCursor = value.substring(lineView.beginIndex, cursor);
                     int textBeforeCursorPosRight = innerLeft + this.font.getStringWidth(textBeforeCursor);
                     String textAfterCursor = value.substring(cursor, lineView.endIndex);
-                    this.font.drawString(textBeforeCursor, innerLeft, drawTop, this.textColor, this.textShadow);
-                    this.font.drawString(textAfterCursor, textBeforeCursorPosRight, drawTop, this.textColor,
+                    graphics.text(this.font, textBeforeCursor, innerLeft, drawTop, this.textColor, this.textShadow);
+                    graphics.text(this.font, textAfterCursor, textBeforeCursorPosRight, drawTop, this.textColor,
                             this.textShadow);
                     cursorX = textBeforeCursorPosRight;
                     cursorY = drawTop;
                     if (showCursor) {
                         // Insert cursor: vertical bar between characters.
-                        GuiDrawing.drawRect(cursorX, cursorY - 1, cursorX + 1, cursorY + this.font.FONT_HEIGHT,
+                        graphics.fill(cursorX, cursorY - 1, cursorX + 1, cursorY + this.font.FONT_HEIGHT,
                                 CURSOR_COLOR);
                     }
                     hasDrawnCursor = true;
                 }
             } else if (lineWithinVisibleBounds) {
                 String substring = value.substring(lineView.beginIndex, lineView.endIndex);
-                this.font.drawString(substring, innerLeft, drawTop, this.textColor, this.textShadow);
+                graphics.text(this.font, substring, innerLeft, drawTop, this.textColor, this.textShadow);
                 if (showCursor && !insertCursor) {
                     cursorX = innerLeft + this.font.getStringWidth(substring);
                     cursorY = drawTop;
@@ -201,7 +207,7 @@ public class MultilineEditBox extends AbstractTextAreaWidget {
 
         if (showCursor && !insertCursor && this.withinContentAreaTopBottom(cursorY, cursorY + this.font.FONT_HEIGHT)) {
             // Append cursor: underscore after the last character.
-            this.font.drawStringWithShadow("_", cursorX, cursorY, CURSOR_COLOR);
+            graphics.text(this.font, "_", cursorX, cursorY, CURSOR_COLOR, true);
         }
 
         // Selection highlight
@@ -227,7 +233,7 @@ public class MultilineEditBox extends AbstractTextAreaWidget {
                             drawEnd = this.font
                                     .getStringWidth(value.substring(lineView.beginIndex, selection.endIndex));
                         }
-                        GuiDrawing.drawRect(drawX + drawBegin, drawTop, drawX + drawEnd,
+                        graphics.fill(drawX + drawBegin, drawTop, drawX + drawEnd,
                                 drawTop + this.font.FONT_HEIGHT, HIGHLIGHT_COLOR);
                     }
                     drawTop += this.font.FONT_HEIGHT;
@@ -242,9 +248,9 @@ public class MultilineEditBox extends AbstractTextAreaWidget {
         if (this.textField.hasCharacterLimit()) {
             int characterLimit = this.textField.characterLimit();
             String countText = this.textField.value().length() + "/" + characterLimit;
-            this.font.drawStringWithShadow(countText,
+            graphics.text(this.font, countText,
                     this.getX() + this.width - this.font.getStringWidth(countText),
-                    this.getY() + this.height + 4, 0xFFA0A0A0);
+                    this.getY() + this.height + 4, 0xFFA0A0A0, true);
         }
     }
 

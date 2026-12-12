@@ -288,18 +288,18 @@ public abstract class AbstractEditBox extends AbstractTextAreaWidget {
         boolean focused = isFocused();
 
         if (useVanillaTexture) {
-            drawVanillaBackground(focused);
+            drawVanillaBackground(graphics, focused);
         } else if (useTextureBackground) {
             super.extractBackground(graphics);
         } else {
             int bgColor = focused ? 0xFF333366 : 0xFF333333;
-            drawRect(x, y, x + width, y + height, bgColor);
+            drawRect(graphics, x, y, x + width, y + height, bgColor);
 
             int borderColor = focused ? 0xFFFFFFFF : 0xFF888888;
-            drawRect(x, y, x + width, y + 1, borderColor);
-            drawRect(x, y + height - 1, x + width, y + height, borderColor);
-            drawRect(x, y, x + 1, y + height, borderColor);
-            drawRect(x + width - 1, y, x + width, y + height, borderColor);
+            drawRect(graphics, x, y, x + width, y + 1, borderColor);
+            drawRect(graphics, x, y + height - 1, x + width, y + height, borderColor);
+            drawRect(graphics, x, y, x + 1, y + height, borderColor);
+            drawRect(graphics, x + width - 1, y, x + width, y + height, borderColor);
         }
     }
 
@@ -323,7 +323,7 @@ public abstract class AbstractEditBox extends AbstractTextAreaWidget {
         int textX = getInnerLeft();
         int textY = getY() + (height - font.FONT_HEIGHT) / 2;
         String clipped = font.trimStringToWidth(displayText, width - 8);
-        font.drawStringWithShadow(clipped, textX, textY, textColor);
+        graphics.text(font, clipped, textX, textY, textColor, true);
 
         // Draw cursor (blinking)
         if (focused && (cursorCounter / 6) % 2 == 0) {
@@ -333,10 +333,10 @@ public abstract class AbstractEditBox extends AbstractTextAreaWidget {
             boolean atEnd = cursorPosition >= text.length() && text.length() < maxLength;
             if (forceVerticalCursor || !atEnd) {
                 // Vertical bar cursor (inside text or forced)
-                Gui.drawRect(cursorX, textY - 1, cursorX + 1, textY + font.FONT_HEIGHT + 1, 0xFFFFFFFF);
+                graphics.fill(cursorX, textY - 1, cursorX + 1, textY + font.FONT_HEIGHT + 1, 0xFFFFFFFF);
             } else {
                 // Underscore cursor (at end with room, vanilla style)
-                font.drawStringWithShadow("_", cursorX, textY, 0xFFFFFF);
+                graphics.text(font, "_", cursorX, textY, 0xFFFFFF, true);
             }
         }
     }
@@ -352,13 +352,13 @@ public abstract class AbstractEditBox extends AbstractTextAreaWidget {
      * Draw vanilla-style border + black fill background. When focused the border
      * is highlighted white, matching vanilla {@code EditBox}.
      */
-    private void drawVanillaBackground(boolean focused) {
+    private void drawVanillaBackground(GuiGraphicsExtractor graphics, boolean focused) {
         int borderColor = focused ? 0xFFFFFFFF : 0xFFA0A0A0;
-        drawRect(x - 1, y - 1, x + width + 1, y + height + 1, borderColor);
-        drawRect(x, y, x + width, y + height, 0xFF000000);
+        drawRect(graphics, x - 1, y - 1, x + width + 1, y + height + 1, borderColor);
+        drawRect(graphics, x, y, x + width, y + height, 0xFF000000);
     }
 
-    private static void drawRect(int left, int top, int right, int bottom, int color) {
-        GuiDrawing.drawRect(left, top, right, bottom, color);
+    private static void drawRect(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
+        graphics.fill(left, top, right, bottom, color);
     }
 }

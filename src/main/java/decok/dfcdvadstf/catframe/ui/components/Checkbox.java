@@ -85,7 +85,7 @@ public class Checkbox extends AbstractButton {
         String label = getMessage() != null ? getMessage().getString() : "";
         int textX = x + BOX_SIZE + SPACING;
         int textY = y + BOX_SIZE / 2 - font.FONT_HEIGHT / 2;
-        font.drawStringWithShadow(label, textX, textY, active ? TEXT_COLOR_ENABLED : TEXT_COLOR_DISABLED);
+        graphics.text(font, label, textX, textY, active ? TEXT_COLOR_ENABLED : TEXT_COLOR_DISABLED, true);
     }
 
     /**

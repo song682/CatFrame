@@ -69,10 +69,10 @@ public class TabButton extends AbstractWidget.WithInactiveMessage {
         int underlineColor = this.active ? -1 : -6250336;
         if (this.isSelected()) {
             this.renderMenuBackground(graphics);
-            this.renderFocusUnderline(underlineColor);
+            this.renderFocusUnderline(graphics, underlineColor);
         }
 
-        this.renderLabel();
+        this.renderLabel(graphics);
     }
 
     /**
@@ -88,11 +88,11 @@ public class TabButton extends AbstractWidget.WithInactiveMessage {
      * Underline of the selected tab — width = min(text width, button width - 4),
      * horizontally centred, 1px tall, sitting 2px above the button's bottom edge.
      */
-    private void renderFocusUnderline(int color) {
+    private void renderFocusUnderline(GuiGraphicsExtractor graphics, int color) {
         int width = Math.min(FontHelper.width(this.getMessage()), this.getWidth() - UNDERLINE_MARGIN_X);
         int left = this.getX() + (this.getWidth() - width) / 2;
         int top = this.getY() + this.getHeight() - UNDERLINE_MARGIN_BOTTOM;
-        GuiDrawing.drawRect(left, top, left + width, top + UNDERLINE_HEIGHT, color);
+        graphics.fill(left, top, left + width, top + UNDERLINE_HEIGHT, color);
     }
 
     /**
@@ -100,7 +100,7 @@ public class TabButton extends AbstractWidget.WithInactiveMessage {
      * {@code [top, y+h]} (top shifted down {@link #SELECTED_OFFSET}px when not
      * selected).
      */
-    private void renderLabel() {
+    private void renderLabel(GuiGraphicsExtractor graphics) {
         Text message = this.getMessage();
         int left = this.getX() + TEXT_MARGIN;
         int right = this.getX() + this.getWidth() - TEXT_MARGIN;
@@ -108,7 +108,7 @@ public class TabButton extends AbstractWidget.WithInactiveMessage {
         int bottom = this.getY() + this.getHeight();
         int textX = left + (right - left - FontHelper.width(message)) / 2;
         int textY = top + (bottom - top - Minecraft.getMinecraft().fontRenderer.FONT_HEIGHT) / 2;
-        FontHelper.draw(message, textX, textY);
+        FontHelper.draw(graphics, message, textX, textY, null);
     }
 
     /**

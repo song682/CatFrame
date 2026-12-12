@@ -85,22 +85,16 @@ public abstract class AbstractTextAreaWidget extends AbstractScrollArea {
             extractBackground(graphics);
         }
 
-        // Clip contents to the inner area (1 px border inset), then translate by the
-        // scroll offset while drawing — contents are drawn in unscrolled coordinates.
-        // Scissor coordinates are in framebuffer pixels, so the GUI-scale-space
-        // geometry is multiplied by the GUI scale factor.
-        Minecraft mc = Minecraft.getMinecraft();
-        int scaleFactor = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor((getX() + 1) * scaleFactor,
-                mc.displayHeight - (getY() + height - 1) * scaleFactor,
-                (width - 2) * scaleFactor,
-                (height - 2) * scaleFactor);
-        GL11.glPushMatrix();
-        GL11.glTranslatef(0.0F, (float) (-this.scrollAmount()), 0.0F);
+        // Clip contents to the inner area (1 px border inset), then shift them by the
+        // scroll offset while drawing — contents are recorded in unscrolled coordinates.
+        // The scissor region and the pose are captured per state, so the renderer applies
+        // them when the frame is submitted.
+        graphics.enableScissor(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1);
+        graphics.pose().push();
+        graphics.pose().translate(0.0F, (float) -this.scrollAmount());
         extractContents(graphics, mouseX, mouseY, partialTicks);
-        GL11.glPopMatrix();
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        graphics.pose().pop();
+        graphics.disableScissor();
 
         // Scrollbar appears only when the content actually overflows.
         if (scrollable()) {
@@ -208,7 +202,7 @@ public abstract class AbstractTextAreaWidget extends AbstractScrollArea {
     /**
      * Draw the scrollable contents at
      * {@link #getInnerLeft()}/{@link #getInnerTop()}.
-     * Called with the GL matrix already translated by {@code -scrollAmount()}.
+     * Called with the pose already translated by {@code -scrollAmount()}.
      */
     protected abstract void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks);
 

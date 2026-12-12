@@ -152,28 +152,22 @@ public abstract class AbstractScrollArea extends AbstractWidget {
     // ──── Scissor clipping ────
 
     /**
-     * Enable GL scissor to clip rendering to this container's bounds.
+     * Push this container's bounds as a scissor region.
      * <p>
-     * The container geometry lives in GUI-scale space, while {@code glScissor}
-     * expects framebuffer pixels, so every coordinate is multiplied by the GUI
-     * scale factor resolved from {@link ScaledResolution}.
+     * Coordinates are handed over in GUI space; the deferred renderer converts them to framebuffer
+     * pixels when the frame is submitted, so every recorded state inside the region is clipped by
+     * the same rectangle.
      * </p>
      */
-    protected void enableScissor() {
-        Minecraft mc = Minecraft.getMinecraft();
-        int scaleFactor = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(this.x * scaleFactor,
-                mc.displayHeight - (this.y + this.height) * scaleFactor,
-                this.width * scaleFactor,
-                this.height * scaleFactor);
+    protected void enableScissor(GuiGraphicsExtractor graphics) {
+        graphics.enableScissor(this.x, this.y, this.x + this.width, this.y + this.height);
     }
 
     /**
-     * Disable GL scissor.
+     * Pop the scissor region pushed by {@link #enableScissor(GuiGraphicsExtractor)}.
      */
-    protected void disableScissor() {
-        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    protected void disableScissor(GuiGraphicsExtractor graphics) {
+        graphics.disableScissor();
     }
 
     // ──── Scrollbar rendering ────

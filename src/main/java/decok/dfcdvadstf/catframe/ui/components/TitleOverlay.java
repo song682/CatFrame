@@ -301,32 +301,29 @@ public class TitleOverlay extends AbstractWidget implements Overlay {
 
         FontRenderer font = Minecraft.getMinecraft().fontRenderer;
 
-        GL11.glPushMatrix();
-        GL11.glTranslatef((float) x, (float) y, 0.0F);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        graphics.pose().push();
+        graphics.pose().translate(x, y);
 
         // Title line: 4x scale, centred, base colour from the root style (white fallback).
-        GL11.glPushMatrix();
-        GL11.glScalef(TITLE_SCALE, TITLE_SCALE, TITLE_SCALE);
+        graphics.pose().push();
+        graphics.pose().scale(TITLE_SCALE, TITLE_SCALE);
         int titleArgb = (alpha << 24) | baseColor(title);
-        font.drawStringWithShadow(titleStr, -font.getStringWidth(titleStr) / 2, TITLE_Y_OFFSET, titleArgb);
-        GL11.glPopMatrix();
+        graphics.text(font, titleStr, -font.getStringWidth(titleStr) / 2, TITLE_Y_OFFSET, titleArgb, true);
+        graphics.pose().pop();
 
         // Subtitle line: 2x scale, centred, only while a title is active (vanilla rule).
         if (subtitle != null) {
             String subtitleStr = subtitle.getFormattedString();
             if (subtitleStr != null && !subtitleStr.isEmpty()) {
-                GL11.glPushMatrix();
-                GL11.glScalef(SUBTITLE_SCALE, SUBTITLE_SCALE, SUBTITLE_SCALE);
+                graphics.pose().push();
+                graphics.pose().scale(SUBTITLE_SCALE, SUBTITLE_SCALE);
                 int subtitleArgb = (alpha << 24) | baseColor(subtitle);
-                font.drawStringWithShadow(subtitleStr, -font.getStringWidth(subtitleStr) / 2, SUBTITLE_Y_OFFSET, subtitleArgb);
-                GL11.glPopMatrix();
+                graphics.text(font, subtitleStr, -font.getStringWidth(subtitleStr) / 2, SUBTITLE_Y_OFFSET, subtitleArgb, true);
+                graphics.pose().pop();
             }
         }
 
-        GL11.glDisable(GL11.GL_BLEND);
-        GL11.glPopMatrix();
+        graphics.pose().pop();
     }
 
     /**

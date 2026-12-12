@@ -90,30 +90,23 @@ public abstract class AbstractButton extends AbstractWidget.WithInactiveMessage 
      */
     protected void renderBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks) {
         if (useVanillaTexture) {
-            renderVanillaBackground();
+            renderVanillaBackground(graphics);
         } else {
             renderCustomBackground(graphics);
         }
     }
 
     /**
-     * Render using vanilla widgets texture.
+     * Record the vanilla widgets texture background.
      */
-    private void renderVanillaBackground() {
-        Minecraft mc = Minecraft.getMinecraft();
-        mc.getTextureManager().bindTexture(WIDGETS_TEXTURE);
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glEnable(GL11.GL_BLEND);
-        OpenGlHelper.glBlendFunc(770, 771, 1, 0);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
+    private void renderVanillaBackground(GuiGraphicsExtractor graphics) {
         int hoverState = !active ? 0 : (isHovered ? 2 : 1);
         int textureV = 46 + hoverState * 20;
 
-        // Left half
-        vanillaGui.drawTexturedModalRect(x, y, 0, textureV, width / 2, height);
-        // Right half
-        vanillaGui.drawTexturedModalRect(x + width / 2, y, 200 - width / 2, textureV, width / 2, height);
+        // Left half and right half of the 256x256 widgets texture — recorded as ordinary blits,
+        // so they batch with the rest of the frame.
+        graphics.blit(WIDGETS_TEXTURE, x, y, 0, textureV, width / 2, height, 256, 256);
+        graphics.blit(WIDGETS_TEXTURE, x + width / 2, y, 200 - width / 2, textureV, width / 2, height, 256, 256);
     }
 
     /**
@@ -154,9 +147,9 @@ public abstract class AbstractButton extends AbstractWidget.WithInactiveMessage 
     }
 
     /**
-     * Helper: draw a filled rectangle.
+     * Helper: record a filled rectangle.
      */
-    protected static void drawRect(int left, int top, int right, int bottom, int color) {
-        GuiDrawing.drawRect(left, top, right, bottom, color);
+    protected static void drawRect(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
+        graphics.fill(left, top, right, bottom, color);
     }
 }

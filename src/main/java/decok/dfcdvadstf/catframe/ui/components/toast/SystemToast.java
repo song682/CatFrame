@@ -1,6 +1,7 @@
 package decok.dfcdvadstf.catframe.ui.components.toast;
 
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.util.ResourceLocation;
 
@@ -99,14 +100,14 @@ public class SystemToast extends BaseToast {
     }
 
     @Override
-    protected void renderContent(FontRenderer fontRenderer, long fullyVisibleForMs) {
+    protected void renderContent(GuiGraphicsExtractor graphics, FontRenderer fontRenderer, long fullyVisibleForMs) {
         int textX = getContentLeft();
         int titleY = messageLines.isEmpty() ? 12 : 7;
-        fontRenderer.drawString(title, textX, titleY, 0xFFFFFF);
+        graphics.text(fontRenderer, title, textX, titleY, 0xFFFFFF, false);
 
         for (int i = 0; i < messageLines.size(); i++) {
             int lineY = 18 + i * 12;
-            fontRenderer.drawString(messageLines.get(i), textX, lineY, 0x555555);
+            graphics.text(fontRenderer, messageLines.get(i), textX, lineY, 0x555555, false);
         }
     }
 

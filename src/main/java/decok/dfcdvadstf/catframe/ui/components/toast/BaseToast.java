@@ -317,7 +317,7 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
         renderBackground(graphics);
         renderIcon(graphics);
 
-        renderContent(mc.fontRenderer, lastFullyVisibleForMs);
+        renderContent(graphics, mc.fontRenderer, lastFullyVisibleForMs);
     }
 
     // ──── Icon rendering ────
@@ -334,11 +334,11 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
      * <p>
      * An item icon is drawn through {@link GuiGraphicsExtractor#item(ItemStack, int, int)} when the
      * CatFrame model pipeline owns the item, so an {@code oversized_in_gui} item overflows the icon
-     * slot exactly like it does in a container slot. Everything else falls back to the vanilla icon
-     * renderer — that pipeline is what draws non-CatFrame items everywhere else in the GUI, and the
-     * toast must show them too. Both pipelines draw at the fixed {@value #UNIT_SIZE}×
-     * {@value #UNIT_SIZE} GUI slot, so a larger icon slot is realised with a modelview scale around
-     * the slot origin (the vanilla renderer honours the caller's matrix).
+     * slot exactly like it does in a container slot. Everything else goes through
+     * {@link GuiGraphicsExtractor#vanillaItem(ItemStack, int, int)}, which draws the vanilla item
+     * icon at the same deferred position. Both pipelines draw at the fixed {@value #UNIT_SIZE}×
+     * {@value #UNIT_SIZE} GUI slot, so a larger icon slot is realised with a pose scale around the
+     * slot origin (both pipelines honour the captured pose).
      * </p>
      */
     protected void renderIcon(GuiGraphicsExtractor graphics) {
@@ -356,23 +356,19 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
         }
 
         float scale = (float) iconSize / UNIT_SIZE;
-        GL11.glPushMatrix();
+        graphics.pose().push();
         try {
-            GL11.glTranslatef(ICON_PADDING, y, 0.0F);
-            GL11.glScalef(scale, scale, 1.0F);
+            graphics.pose().translate(ICON_PADDING, y);
+            graphics.pose().scale(scale, scale);
 
             if (ModelRegistry.hasItemModel(iconItem.getItem())
                     || SpecialRenderRegistry.getProvider(iconItem.getItem()) != null) {
                 graphics.item(iconItem, 0, 0);
                 return;
             }
-
-            RenderHelper.enableGUIStandardItemLighting();
-            RenderItem.getInstance().renderItemAndEffectIntoGUI(
-                    mc.fontRenderer, mc.getTextureManager(), iconItem, 0, 0);
-            RenderHelper.disableStandardItemLighting();
+            graphics.vanillaItem(iconItem, 0, 0);
         } finally {
-            GL11.glPopMatrix();
+            graphics.pose().pop();
         }
     }
 
@@ -389,43 +385,38 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
             graphics.drawAutoNinePatch(backgroundTexture, 0, 0, width, height,
                     DEFAULT_WIDTH, SLOT_HEIGHT, 4);
         } else {
-            GL11.glDisable(GL11.GL_TEXTURE_2D);
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
-            drawRect(0, 0, width, height, BACKGROUND_COLOR);
-            drawBorder();
-
-            GL11.glDisable(GL11.GL_BLEND);
-            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            drawRect(graphics, 0, 0, width, height, BACKGROUND_COLOR);
+            drawBorder(graphics);
         }
     }
 
     /**
      * Draw the border lines.
      */
-    protected void drawBorder() {
+    protected void drawBorder(GuiGraphicsExtractor graphics) {
         int borderColor = BORDER_COLOR;
-        drawRect(0, 0, width, 1, borderColor);                     // top
-        drawRect(0, height - 1, width, height, borderColor);       // bottom
-        drawRect(0, 0, 1, height, borderColor);                    // left
-        drawRect(width - 1, 0, width, height, borderColor);        // right
+        drawRect(graphics, 0, 0, width, 1, borderColor);                     // top
+        drawRect(graphics, 0, height - 1, width, height, borderColor);       // bottom
+        drawRect(graphics, 0, 0, 1, height, borderColor);                    // left
+        drawRect(graphics, width - 1, 0, width, height, borderColor);        // right
     }
 
     /**
-     * Draw a rectangle using the Tessellator.
+     * Record a filled rectangle into the deferred frame.
      */
-    protected void drawRect(int left, int top, int right, int bottom, int color) {
-        GuiDrawing.drawRect(left, top, right, bottom, color);
+    protected void drawRect(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
+        graphics.fill(left, top, right, bottom, color);
     }
 
     // ──── Abstract content rendering ────
 
     /**
-     * Render the Toast content (implemented by subclasses).
+     * Record the Toast content into the deferred frame (implemented by subclasses).
      *
+     * @param graphics          deferred graphics context
      * @param fontRenderer      font renderer
      * @param fullyVisibleForMs fully visible duration
      */
-    protected abstract void renderContent(FontRenderer fontRenderer, long fullyVisibleForMs);
+    protected abstract void renderContent(GuiGraphicsExtractor graphics, FontRenderer fontRenderer,
+                                          long fullyVisibleForMs);
 }

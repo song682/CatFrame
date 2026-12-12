@@ -1,11 +1,15 @@
 package decok.dfcdvadstf.catframe.ui.render;
 
 import decok.dfcdvadstf.catframe.ui.navigation.ScreenRectangle;
+import decok.dfcdvadstf.catframe.ui.render.item.GuiItemAtlas;
+import decok.dfcdvadstf.catframe.ui.render.item.GuiItemSlotRenderer;
 import decok.dfcdvadstf.catframe.ui.render.pip.PictureInPictureRenderState;
 import decok.dfcdvadstf.catframe.ui.render.pip.PictureInPictureRenderer;
+import decok.dfcdvadstf.catframe.ui.render.state.BlitRenderState;
 import decok.dfcdvadstf.catframe.ui.render.state.GuiElementRenderState;
 import decok.dfcdvadstf.catframe.ui.render.state.GuiRenderPipeline;
 import decok.dfcdvadstf.catframe.ui.render.state.GuiTextureRef;
+import decok.dfcdvadstf.catframe.ui.render.state.ItemRenderState;
 import decok.dfcdvadstf.catframe.ui.render.state.PipRenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
@@ -89,6 +93,10 @@ public class GuiRenderer implements AutoCloseable {
 
     private final Map<Class<? extends PictureInPictureRenderState>, PictureInPictureRenderer<?>> pipRenderers;
 
+    private final GuiItemSlotRenderer itemSlotRenderer;
+
+    private final GuiItemAtlas itemAtlas = new GuiItemAtlas();
+
     private final GuiVertexBuffer vertexBuffer = new GuiVertexBuffer();
 
     private final List<Segment> segments = new ArrayList<>();
@@ -99,10 +107,13 @@ public class GuiRenderer implements AutoCloseable {
     private Segment openSegment;
 
     /**
-     * @param pipRenderers dispatch table of picture-in-picture renderers, keyed by state class
+     * @param pipRenderers     dispatch table of picture-in-picture renderers, keyed by state class
+     * @param itemSlotRenderer draws one item into a GUI item atlas slot
      */
-    public GuiRenderer(Map<Class<? extends PictureInPictureRenderState>, PictureInPictureRenderer<?>> pipRenderers) {
+    public GuiRenderer(Map<Class<? extends PictureInPictureRenderState>, PictureInPictureRenderer<?>> pipRenderers,
+                       GuiItemSlotRenderer itemSlotRenderer) {
         this.pipRenderers = pipRenderers;
+        this.itemSlotRenderer = itemSlotRenderer;
         this.vboSupported = isVboSupported();
     }
 
@@ -159,13 +170,48 @@ public class GuiRenderer implements AutoCloseable {
     }
 
     /**
-     * Turns text and picture-in-picture states into element states of their own node, mirroring
-     * 26.1.2 {@code prepareText()} / {@code preparePictureInPicture()} appending to the current layer.
+     * Turns text, picture-in-picture and item states into element states of their own node,
+     * mirroring 26.1.2 {@code prepareText()} / {@code preparePictureInPicture()} / item atlas blits
+     * appending to the current layer.
      */
     private void prepare(GuiRenderState renderState) {
+        prepareItems(renderState);
         renderState.forEachText(renderState::addElementToCurrentLayer);
         renderState.forEachPictureInPicture(pipState -> renderState.addElementToCurrentLayer(
                 new PipRenderState(pipState, pipRenderers.get(pipState.getClass()))));
+    }
+
+    /**
+     * Renders every distinct GUI item into the item atlas and replaces each item state with an
+     * ordinary premultiplied blit, so items join the normal 2D batching and sorting.
+     */
+    private void prepareItems(GuiRenderState renderState) {
+        if (!GuiItemAtlas.isSupported()) {
+            return;
+        }
+        List<ItemRenderState> items = new ArrayList<>();
+        renderState.forEachItem(items::add);
+        if (items.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getMinecraft();
+        int guiScale = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight).getScaleFactor();
+        Map<ItemRenderState, float[]> uvByState = itemAtlas.render(items, itemSlotRenderer, guiScale);
+        if (uvByState.isEmpty()) {
+            return;
+        }
+        GuiTextureRef texture = GuiTextureRef.ofGlTexture(itemAtlas.textureId());
+        renderState.forEachItem(item -> {
+            float[] uv = uvByState.get(item);
+            if (uv == null) {
+                return;
+            }
+            renderState.addElementToCurrentLayer(new BlitRenderState(texture,
+                    item.x(), item.y(),
+                    item.x() + ItemRenderState.SLOT_SIZE, item.y() + ItemRenderState.SLOT_SIZE,
+                    uv[0], uv[2], uv[1], uv[3], 0xFFFFFFFF,
+                    item.pose(), item.scissorArea(), true));
+        });
     }
 
     /** Walks the sorted element list and builds the segment list plus the vertex data. */
@@ -249,6 +295,7 @@ public class GuiRenderer implements AutoCloseable {
     @Override
     public void close() {
         vertexBuffer.close();
+        itemAtlas.close();
     }
 
     /** One draw unit: either a batched vertex range or a single replayed state. */

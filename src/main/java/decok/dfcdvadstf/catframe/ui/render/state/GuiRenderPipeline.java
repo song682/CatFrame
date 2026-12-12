@@ -17,14 +17,20 @@ public enum GuiRenderPipeline {
     /** Untextured geometry (solid / gradient rectangles). */
     SOLID(0),
 
-    /** Textured geometry (blits, nine-slice / tiled sprites, item atlas quads). */
+    /** Textured geometry (blits, nine-slice / tiled sprites). */
     TEXTURED(1),
 
+    /**
+     * Textured geometry with premultiplied alpha — used by the GUI item atlas, whose contents are
+     * rendered into a transparent render target and therefore carry premultiplied colour.
+     */
+    TEXTURED_PREMULT(2),
+
     /** Replayed text — drawn through vanilla {@code FontRenderer}, never batched into the vertex buffer. */
-    TEXT(2),
+    TEXT(3),
 
     /** Replayed picture-in-picture content — drawn by its own renderer inside an isolated 3D viewport. */
-    PIP(3);
+    PIP(4);
 
     private final int sortKey;
 
@@ -56,7 +62,11 @@ public enum GuiRenderPipeline {
         GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glDisable(GL11.GL_LIGHTING);
         GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        if (this == TEXTURED_PREMULT) {
+            GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        } else {
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        }
         GL11.glDepthMask(true);
     }
 

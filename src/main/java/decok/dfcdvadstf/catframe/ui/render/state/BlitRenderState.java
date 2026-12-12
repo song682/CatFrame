@@ -22,6 +22,7 @@ public final class BlitRenderState extends GuiElementRenderState {
     private final float v0;
     private final float v1;
     private final int color;
+    private final boolean premultipliedAlpha;
 
     /**
      * @param texture      texture to bind for this quad
@@ -43,6 +44,20 @@ public final class BlitRenderState extends GuiElementRenderState {
                            int color,
                            GuiPose pose,
                            @Nullable ScreenRectangle scissorArea) {
+        this(texture, x0, y0, x1, y1, u0, u1, v0, v1, color, pose, scissorArea, false);
+    }
+
+    /**
+     * @param premultipliedAlpha {@code true} when the texture already carries premultiplied colour
+     *                           (render targets such as the GUI item atlas)
+     */
+    public BlitRenderState(GuiTextureRef texture,
+                           float x0, float y0, float x1, float y1,
+                           float u0, float u1, float v0, float v1,
+                           int color,
+                           GuiPose pose,
+                           @Nullable ScreenRectangle scissorArea,
+                           boolean premultipliedAlpha) {
         super(boundsOf(x0, y0, x1, y1, pose), scissorArea, pose);
         if (texture == null) {
             throw new IllegalArgumentException("Blit texture must not be null");
@@ -57,6 +72,7 @@ public final class BlitRenderState extends GuiElementRenderState {
         this.v0 = v0;
         this.v1 = v1;
         this.color = color;
+        this.premultipliedAlpha = premultipliedAlpha;
     }
 
     private static ScreenRectangle boundsOf(float x0, float y0, float x1, float y1, GuiPose pose) {
@@ -70,7 +86,7 @@ public final class BlitRenderState extends GuiElementRenderState {
 
     @Override
     public GuiRenderPipeline pipeline() {
-        return GuiRenderPipeline.TEXTURED;
+        return premultipliedAlpha ? GuiRenderPipeline.TEXTURED_PREMULT : GuiRenderPipeline.TEXTURED;
     }
 
     @Override

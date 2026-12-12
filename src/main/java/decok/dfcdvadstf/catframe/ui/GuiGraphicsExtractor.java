@@ -13,6 +13,7 @@ import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.ui.navigation.ScreenRectangle;
 import decok.dfcdvadstf.catframe.ui.render.GuiRenderState;
 import decok.dfcdvadstf.catframe.ui.render.GuiRenderer;
+import decok.dfcdvadstf.catframe.ui.render.item.GuiItemAtlas;
 import decok.dfcdvadstf.catframe.ui.render.pip.*;
 import decok.dfcdvadstf.catframe.ui.render.state.BlitRenderState;
 import decok.dfcdvadstf.catframe.ui.render.state.ColoredRectangleRenderState;
@@ -169,7 +170,7 @@ public class GuiGraphicsExtractor {
         // Register PiP renderer dispatch table (construction-time constants, not cleared between frames)
         registerPip(new OversizedItemPipRenderer(itemDrawer));
         registerPip(new EntityPipRenderer());
-        this.renderer = new GuiRenderer(pipDispatchTable);
+        this.renderer = new GuiRenderer(pipDispatchTable, this::renderItemSlot);
         UiTextureAtlasManager textureAtlasManager = new UiTextureAtlasManager();
 
     }
@@ -230,7 +231,7 @@ public class GuiGraphicsExtractor {
         }
         if (queuedForPip) return;
 
-        recordItemDraw(stack, x, y, false);
+        recordItemDraw(stack, x, y);
     }
 
     /**
@@ -242,19 +243,47 @@ public class GuiGraphicsExtractor {
      */
     public void vanillaItem(ItemStack stack, int x, int y) {
         if (stack == null || stack.getItem() == null) return;
-        recordItemDraw(stack, x, y, true);
+        recordItemDraw(stack, x, y);
     }
 
     /** Records (or, outside a frame, immediately draws) one GUI item. */
-    private void recordItemDraw(ItemStack stack, int x, int y, boolean vanilla) {
+    private void recordItemDraw(ItemStack stack, int x, int y) {
         GuiPose snapshot = pose.copy();
+        boolean vanilla = !ModelRegistry.hasItemModel(stack.getItem())
+                && SpecialRenderRegistry.getProvider(stack.getItem()) == null;
         if (!this.frameActive) {
             // No end-of-frame pass on this path (draws outside a screen frame) — draw right here.
             drawItemAt(stack, snapshot, x, y, vanilla);
             return;
         }
+        if (GuiItemAtlas.isSupported()) {
+            // Atlas path: the renderer draws the item into a slot and blits it as an ordinary quad.
+            renderState.addItem(new ItemRenderState(stack, x, y, snapshot, scissorStack.peek(), false));
+            return;
+        }
+        // No framebuffer objects: keep the ordered replay so layering stays correct.
         renderState.addElement(new DeferredItemRenderState(
                 stack, snapshot, x, y, vanilla, scissorStack.peek()));
+    }
+
+    /**
+     * Draws one item into the current GUI item atlas slot.
+     * <p>CatFrame-owned items go through the model pipeline, everything else through the vanilla
+     * item renderer; the atlas projection already maps the draw onto a 16x16 slot.</p>
+     */
+    private void renderItemSlot(ItemStack stack) {
+        if (ModelRegistry.hasItemModel(stack.getItem())
+                || SpecialRenderRegistry.getProvider(stack.getItem()) != null) {
+            drawItemModel(stack, null);
+            return;
+        }
+        RenderHelper.enableGUIStandardItemLighting();
+        try {
+            RenderItem.getInstance().renderItemAndEffectIntoGUI(
+                    mc.fontRenderer, mc.getTextureManager(), stack, 0, 0);
+        } finally {
+            RenderHelper.disableStandardItemLighting();
+        }
     }
 
     /**
@@ -1167,19 +1196,6 @@ public class GuiGraphicsExtractor {
         }
         renderState.addText(new TextRenderState(font, str, x, y, color, shadow,
                 pose.copy(), scissorStack.peek()));
-    }
-
-    /**
-     * Records a GUI item for the deferred pipeline.
-     * <p>Items are drawn into the GUI item atlas by the renderer and then blitted as ordinary
-     * quads; {@code oversized_in_gui} items keep the picture-in-picture path.</p>
-     */
-    public void addItemState(ItemStack stack, int x, int y) {
-        if (stack == null || stack.getItem() == null) {
-            return;
-        }
-        renderState.addItem(new ItemRenderState(stack, x, y, pose.copy(),
-                scissorStack.peek(), ModelRegistry.isOversizedInGui(stack.getItem())));
     }
 
     // ==================== State access ====================

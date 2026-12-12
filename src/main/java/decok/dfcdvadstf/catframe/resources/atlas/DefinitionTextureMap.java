@@ -23,6 +23,13 @@ import java.util.Set;
  * mipmaps, UV assignment, GL upload, missing-image substitution and animation.
  * This class only adapts definition ids and transformed sources to the vanilla
  * sprite-loading contract; it does not implement a stitcher.
+ * <p>
+ * Non-square sources are deliberately kept out of the atlas: 1.7.10's stitcher gives them a
+ * transposed slot ({@code Holder.rotate()}) but neither {@code TextureAtlasSprite.initSprite} nor
+ * the GL upload consume that flag, so such a sprite writes past its own slot and the overflow is
+ * overwritten by later uploads. An id that is never declared resolves to {@code null}, which sends
+ * {@code GuiGraphicsExtractor} down its plain texture-bind path instead of an atlas UV window that
+ * does not match the pixels behind it.
  */
 @SideOnly(Side.CLIENT)
 public final class DefinitionTextureMap extends TextureMap {
@@ -69,20 +76,28 @@ public final class DefinitionTextureMap extends TextureMap {
         List<SpriteRef> refs = AtlasDefinitionLoader.collectRefs(this.atlasId);
         int loaded = 0;
         int missing = 0;
+        int nonSquare = 0;
         for (SpriteRef ref : refs) {
             String spriteId = ref.spriteId().toString();
-            this.declaredSprites.add(spriteId);
             TextureAtlasSprite sprite = DefinitionSpriteLoader.load(ref);
             if (sprite == null) {
                 // Keep the declaration so lookups resolve to the native missing image.
+                this.declaredSprites.add(spriteId);
                 missing++;
                 continue;
             }
+            if (sprite.getIconWidth() != sprite.getIconHeight()) {
+                // Undeclared on purpose: the id then resolves to null and the UI draws the texture
+                // through the plain bind path, which is immune to the 1.7.10 rotation defect.
+                nonSquare++;
+                continue;
+            }
+            this.declaredSprites.add(spriteId);
             setTextureEntry(spriteId, sprite);
             loaded++;
         }
-        CatFrame.logger.info("[DefinitionTextureMap] '{}' prepared {} sprites ({} missing)",
-                this.atlasId, loaded, missing);
+        CatFrame.logger.info("[DefinitionTextureMap] '{}' prepared {} sprites ({} missing, {} non-square kept off the atlas)",
+                this.atlasId, loaded, missing, nonSquare);
     }
 
     @SubscribeEvent

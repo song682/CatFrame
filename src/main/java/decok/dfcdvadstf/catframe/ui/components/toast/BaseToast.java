@@ -1,11 +1,15 @@
 package decok.dfcdvadstf.catframe.ui.components.toast;
 
+import decok.dfcdvadstf.catframe.model.ModelRegistry;
+import decok.dfcdvadstf.catframe.model.render.extension.special.SpecialRenderRegistry;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
 import decok.dfcdvadstf.catframe.ui.GuiDrawing;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.components.AbstractWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
@@ -38,6 +42,12 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
     /** Plain content inset used when no icon is shown (px) */
     protected static final int CONTENT_INSET = 12;
 
+    /** Default icon slot edge length (px) */
+    private static final int DEFAULT_ICON_SIZE = 16;
+
+    /** Edge length the GUI item pipelines draw at; larger slots are integer scalings of it. */
+    private static final int UNIT_SIZE = 16;
+
     /** Default toast background texture */
     protected static final ResourceLocation DEFAULT_TOAST_TEXTURE =
             TextureLocation.set("catframe", "gui/sprites/toast/default").build();
@@ -62,14 +72,21 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
     protected ResourceLocation backgroundTexture = DEFAULT_TOAST_TEXTURE;
 
     /**
-     * Icon drawn in the reserved left slot — a texture sprite, an item stack, or any custom
-     * {@link ToastIcon}. Null = no icon slot and the content starts at {@link #CONTENT_INSET}.
+     * Texture (or {@code catframe:gui} atlas sprite) drawn in the reserved left slot.
+     * Null = no texture icon; {@link #iconItem} then decides whether a slot is reserved at all.
      */
     @Nullable
-    protected ToastIcon icon;
+    protected ResourceLocation iconTexture;
+
+    /**
+     * Item drawn in the reserved left slot. Mutually exclusive with {@link #iconTexture}:
+     * {@link #setIconTexture} and {@link #setItemIcon} clear the other one.
+     */
+    @Nullable
+    protected ItemStack iconItem;
 
     /** Icon slot edge length (px) */
-    protected int iconSize = ToastIcon.DEFAULT_SIZE;
+    protected int iconSize = DEFAULT_ICON_SIZE;
 
     /** Minecraft instance */
     protected final Minecraft mc = Minecraft.getMinecraft();
@@ -116,55 +133,57 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
     // ──── Icon API ────
 
     /**
-     * Set the icon drawn in the reserved left slot. Accepts any {@link ToastIcon}; use
-     * {@link #setIconTexture(ResourceLocation)} or {@link #setItemIcon(ItemStack)} for the two
-     * built-in kinds.
-     *
-     * @param icon icon to draw, or null to drop the slot and reclaim its space
-     * @return this instance for chaining
-     */
-    public BaseToast setIcon(@Nullable ToastIcon icon) {
-        this.icon = icon;
-        onLayoutChanged();
-        return this;
-    }
-
-    /**
-     * Set a texture (or {@code catframe:gui} atlas sprite) as the icon.
+     * Set a texture (or {@code catframe:gui} atlas sprite) as the icon. Clears any item icon.
      *
      * @param texture icon texture, or null to drop the slot
      * @return this instance for chaining
      */
     public BaseToast setIconTexture(@Nullable ResourceLocation texture) {
-        return setIcon(ToastIcon.of(texture));
+        this.iconTexture = texture;
+        this.iconItem = null;
+        onLayoutChanged();
+        return this;
     }
 
     /**
      * Set an item stack as the icon — drawn through the same GUI item pipeline (CatFrame models,
-     * special renderers, vanilla fallback) as a container slot.
+     * special renderers, vanilla fallback) as a container slot. Clears any texture icon.
      *
      * @param stack icon item, or null to drop the slot
      * @return this instance for chaining
      */
     public BaseToast setItemIcon(@Nullable ItemStack stack) {
-        return setIcon(ToastIcon.of(stack));
+        this.iconItem = stack;
+        this.iconTexture = null;
+        onLayoutChanged();
+        return this;
     }
 
     /**
-     * Get the current icon.
+     * Get the current icon texture.
      *
-     * @return the icon, or null when no icon slot is reserved
+     * @return the texture, or null when the slot holds an item or nothing
      */
     @Nullable
-    public ToastIcon getIcon() {
-        return icon;
+    public ResourceLocation getIconTexture() {
+        return iconTexture;
+    }
+
+    /**
+     * Get the current icon item.
+     *
+     * @return the item stack, or null when the slot holds a texture or nothing
+     */
+    @Nullable
+    public ItemStack getIconItem() {
+        return iconItem;
     }
 
     /**
      * Whether an icon slot is currently reserved.
      */
     public boolean hasIcon() {
-        return icon != null;
+        return iconTexture != null || iconItem != null;
     }
 
     /**
@@ -196,7 +215,7 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
      * slot when an icon is set.
      */
     protected int getContentLeft() {
-        return icon != null ? ICON_PADDING + iconSize + ICON_GAP : CONTENT_INSET;
+        return hasIcon() ? ICON_PADDING + iconSize + ICON_GAP : CONTENT_INSET;
     }
 
     /**
@@ -208,8 +227,8 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
 
     /**
      * Hook for subclasses that size themselves from their content: fired whenever the icon slot
-     * changes ({@link #setIcon}, {@link #setIconSize}), so a self-sizing Toast can grow / shrink
-     * instead of letting the icon overlap its text.
+     * changes ({@link #setIconTexture}, {@link #setItemIcon}, {@link #setIconSize}), so a
+     * self-sizing Toast can grow / shrink instead of letting the icon overlap its text.
      */
     protected void onLayoutChanged() {
     }
@@ -307,12 +326,54 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
      * Draw the icon in its reserved slot, vertically centred.
      * <p>Runs between the background and {@link #renderContent}, so every Toast gets the same icon
      * placement without subclass involvement.</p>
+     * <p>
+     * A texture icon is stretched over the whole slot; {@link GuiGraphicsExtractor#drawStatic}
+     * resolves the atlas UVs itself, so an atlas re-stitch / resource-pack theme swap is picked up
+     * on the next frame without touching the Toast.
+     * </p>
+     * <p>
+     * An item icon is drawn through {@link GuiGraphicsExtractor#item(ItemStack, int, int)} when the
+     * CatFrame model pipeline owns the item, so an {@code oversized_in_gui} item overflows the icon
+     * slot exactly like it does in a container slot. Everything else falls back to the vanilla icon
+     * renderer — that pipeline is what draws non-CatFrame items everywhere else in the GUI, and the
+     * toast must show them too. Both pipelines draw at the fixed {@value #UNIT_SIZE}×
+     * {@value #UNIT_SIZE} GUI slot, so a larger icon slot is realised with a modelview scale around
+     * the slot origin (the vanilla renderer honours the caller's matrix).
+     * </p>
      */
     protected void renderIcon(GuiGraphicsExtractor graphics) {
-        if (icon == null) {
+        int y = (height - iconSize) / 2;
+
+        if (iconTexture != null) {
+            if (iconSize > 0) {
+                graphics.drawStatic(iconTexture, ICON_PADDING, y, iconSize, iconSize, iconSize, iconSize);
+            }
             return;
         }
-        icon.render(graphics, ICON_PADDING, (height - iconSize) / 2, iconSize);
+
+        if (iconItem == null || iconSize <= 0 || iconItem.getItem() == null) {
+            return;
+        }
+
+        float scale = (float) iconSize / UNIT_SIZE;
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(ICON_PADDING, y, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
+
+            if (ModelRegistry.hasItemModel(iconItem.getItem())
+                    || SpecialRenderRegistry.getProvider(iconItem.getItem()) != null) {
+                graphics.item(iconItem, 0, 0);
+                return;
+            }
+
+            RenderHelper.enableGUIStandardItemLighting();
+            RenderItem.getInstance().renderItemAndEffectIntoGUI(
+                    mc.fontRenderer, mc.getTextureManager(), iconItem, 0, 0);
+            RenderHelper.disableStandardItemLighting();
+        } finally {
+            GL11.glPopMatrix();
+        }
     }
 
     // ──── Background rendering ────

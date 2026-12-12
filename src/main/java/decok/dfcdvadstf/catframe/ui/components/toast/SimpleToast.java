@@ -50,7 +50,8 @@ public class SimpleToast extends BaseToast {
 
     /**
      * Recompute the adaptive size from the text extent plus the current icon slot, so an icon set
-     * after construction (via {@link #setIcon}/{@link #setItemIcon}) still gets its own space.
+     * after construction (via {@link #setIconTexture} / {@link #setItemIcon}) still gets its own
+     * space.
      */
     private void relayout() {
         if (title == null) {
@@ -68,7 +69,7 @@ public class SimpleToast extends BaseToast {
         } else {
             this.height = VERTICAL_PADDING + mc.fontRenderer.FONT_HEIGHT;
         }
-        if (icon != null) {
+        if (hasIcon()) {
             this.height = Math.max(this.height, iconSize + ICON_PADDING * 2);
         }
     }

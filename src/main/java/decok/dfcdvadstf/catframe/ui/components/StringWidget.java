@@ -5,12 +5,8 @@ import decok.dfcdvadstf.catframe.ui.StringSplitter;
 import decok.dfcdvadstf.catframe.ui.Style;
 import decok.dfcdvadstf.catframe.ui.Text;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.ScaledResolution;
-import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
 
 import javax.annotation.Nullable;
-import java.nio.IntBuffer;
 import java.util.Collections;
 import java.util.List;
 

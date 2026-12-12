@@ -2,7 +2,6 @@ package decok.dfcdvadstf.catframe.ui.components;
 
 import com.google.common.collect.Lists;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
-import decok.dfcdvadstf.catframe.ui.GuiDrawing;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.components.events.GuiEventListener;
 import net.minecraft.client.Minecraft;

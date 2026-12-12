@@ -1,6 +1,5 @@
 package decok.dfcdvadstf.catframe.ui.components;
 
-import decok.dfcdvadstf.catframe.ui.GuiDrawing;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
 import decok.dfcdvadstf.catframe.ui.overlay.Overlay;
@@ -9,7 +8,6 @@ import decok.dfcdvadstf.catframe.ui.overlay.OverlayManager;
 import decok.dfcdvadstf.catframe.ui.overlay.ScreenAnchor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
-import org.lwjgl.opengl.GL11;
 
 import java.awt.*;
 
@@ -194,19 +192,13 @@ public class ActionBarOverlay extends AbstractWidget implements Overlay {
 
         int textWidth = font.getStringWidth(str);
 
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
         // Translucent backdrop behind the text (fades with the message).
         int backdropAlpha = (int) (alpha * BACKDROP_ALPHA_RATIO);
         if (backdropAlpha > 0) {
             int backdrop = backdropAlpha << 24;
-            GuiDrawing.drawRect(x - 2, y - 2, x + textWidth + 2, y + font.FONT_HEIGHT + 1, backdrop);
+            graphics.fill(x - 2, y - 2, x + textWidth + 2, y + font.FONT_HEIGHT + 1, backdrop);
         }
 
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        font.drawStringWithShadow(str, x, y, argb);
-
-        GL11.glDisable(GL11.GL_BLEND);
+        graphics.text(font, str, x, y, argb, true);
     }
 }

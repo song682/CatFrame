@@ -46,8 +46,8 @@ public class MixinGuiScreenPipFlush {
      * both {@code renderToolTip} and the 3-argument delegator funnel into this overload.
      * <p>
      * Deliberately calls {@link GuiGraphicsExtractor#flushOversizedGuiItems()} rather than
-     * {@link GuiGraphicsExtractor#flushPip()}: GUI entity PiP states must keep their end-of-frame
-     * slot, otherwise this tooltip hook would silently reorder them.
+     * draining every picture-in-picture state: GUI entity PiP content must keep its end-of-frame
+     * slot, otherwise this tooltip hook would silently reorder it.
      */
     @Inject(method = "drawHoveringText(Ljava/util/List;IILnet/minecraft/client/gui/FontRenderer;)V",
             at = @At("HEAD"), remap = false)

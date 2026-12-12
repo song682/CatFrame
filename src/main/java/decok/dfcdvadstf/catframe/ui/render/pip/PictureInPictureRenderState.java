@@ -16,7 +16,7 @@ import javax.annotation.Nullable;
  * <ul>
  *   <li>26.1.2's {@code PictureInPictureRenderState} (bounds/scale/pose) → this interface</li>
  *   <li>26.1.2's {@code GuiRenderState.submitPicturesInPictureState()} collection →
- *       {@code GuiGraphicsExtractor.deferredPip} queue</li>
+ *       {@code GuiRenderState.addPicturesInPictureState(...)}</li>
  *   <li>26.1.2's {@code PictureInPictureRenderer} dispatching draws →
  *       {@link PictureInPictureRenderer}</li>
  * </ul>

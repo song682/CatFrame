@@ -52,37 +52,38 @@ import java.nio.FloatBuffer;
 import java.util.*;
 
 /**
- * GUI Rendering Context Manager — Corresponding to 26.1.2 {@code GuiGraphics}.
+ * GUI rendering context — the 1.7.10 counterpart of 26.1.2 {@code GuiGraphicsExtractor}.
  * <p>
- * Responsibilities: Manage the GL state needed for item rendering in GUI contexts (inventory, container screens, etc.),
- * encapsulate explicit settings and restorations of {@code depth / lighting / alpha test / blend},
- * keep {@code UniformRenderPipeline.renderItemQuads} focused purely on quad processing,
- * and avoid relying on any GL environment preset by the caller.
+ * <b>Collection only.</b> Every draw method records a payload-carrying render state into
+ * {@link GuiRenderState} together with the pose and scissor captured at the call site; no GL call
+ * is issued here. {@link GuiRenderer} submits the collected frame in a single pass at the end of
+ * the frame: batched 2D geometry through a vertex buffer, replayed text through the vanilla font
+ * renderer, GUI items through the item atlas, and 3D content through the picture-in-picture
+ * channels.
  *
  * <h3>Relationship with 26.1.2</h3>
  * <ul>
- * <li>26.1.2's {@code RenderPipelines.GUI_ITEM} implicitly manages all GL state →
- * This class explicitly manages GL in 1.7.10 immediate mode</li>
- * <li>26.1.2's {@code GuiGraphics.item()} extracts render state via {@code GuiItemRenderState} →
- * This class draws items <b>immediately</b> at the call site via {@link ItemStateModel#render},
- * since the GL modelview matrix is valid at the call point (no matrix snapshot needed)</li>
- * <li>26.1.2's enchantment glint handled by the render pipeline's glint shader →
- * Implemented by this class with {@link #renderEnchantmentGlint(RenderSubmit, Tessellator)},
- * with the pipeline's {@code FeatureRenderDispatcher} driving per submitted item, covering all item phases</li>
- * <li>26.1.2's {@code GuiRenderState} layered collector →
- * Fully implemented with a standalone {@link GuiRenderState}</li>
+ * <li>pose stack → {@link GuiPose}, capturing a detached snapshot per state</li>
+ * <li>{@code GuiItemRenderState} + {@code GuiItemAtlas} → {@link ItemRenderState} plus
+ * {@code ui.render.item.GuiItemAtlas}</li>
+ * <li>{@code GuiTextRenderState} → {@code TextRenderState}, replayed through {@code FontRenderer}
+ * until a glyph-based text system replaces it</li>
+ * <li>{@code RenderPipelines.GUI_ITEM} → item rendering still runs through the CatFrame model
+ * pipeline, but now once per item into the atlas slot instead of per draw call</li>
+ * <li>{@code PictureInPictureRenderState} → the same contract, collected into
+ * {@link GuiRenderState} and drawn inside the frame pass</li>
  * </ul>
  *
  * <h3>Usage</h3>
  * <pre>{@code
  * GuiGraphicsExtractor gui = GuiGraphicsExtractor.getInstance();
- * gui.resetForNewFrame(); // Start of frame (drawScreen HEAD)
- * gui.item(stack, x, y); // Immediate: draws the model right at the call site
- * gui.extractDeferredElements(); // End of frame (drawScreen RETURN) flush PiP entities and tooltips
+ * gui.resetForNewFrame(); // Frame start (DrawScreenEvent.Pre)
+ * gui.fill(...); gui.drawAutoNinePatch(...); gui.text(...); gui.item(stack, x, y);
+ * gui.extractDeferredElements(); // Frame end (DrawScreenEvent.Post) — one render pass
  * }</pre>
  * <p>
- * Exception to the immediate path: {@code oversized_in_gui} items are queued with a modelview
- * snapshot and drawn at the PiP flush, so that their overflow can sit above the rest of the frame
+ * {@code oversized_in_gui} items are the exception: their geometry has to overflow the 16x16 slot
+ * above everything drawn later in the frame, so they are routed to the picture-in-picture channel
  * (see {@link #deferOversizedGuiItem(ItemStack)}).
  */
 public class GuiGraphicsExtractor {
@@ -392,6 +393,13 @@ public class GuiGraphicsExtractor {
         }
     }
 
+    /**
+     * Immediately draws a filled rectangle with {@link GuiDrawing}.
+     * <p>
+     * <b>Bypasses the deferred pipeline</b> — the rectangle is painted while the frame is still being
+     * collected and will therefore sit below every recorded element. Use {@link #fill(int, int, int, int, int)}
+     * for anything that belongs to the frame.
+     */
     public static void drawPlain(int left, int top, int right, int bottom, int color) {
         GuiDrawing.drawRect(left, top, right, bottom, color);
     }

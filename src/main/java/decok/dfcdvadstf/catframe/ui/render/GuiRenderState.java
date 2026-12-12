@@ -2,14 +2,17 @@ package decok.dfcdvadstf.catframe.ui.render;
 
 import decok.dfcdvadstf.catframe.ui.navigation.ScreenArea;
 import decok.dfcdvadstf.catframe.ui.navigation.ScreenRectangle;
-import net.minecraft.item.ItemStack;
+import decok.dfcdvadstf.catframe.ui.render.pip.PictureInPictureRenderState;
+import decok.dfcdvadstf.catframe.ui.render.state.GuiElementRenderState;
+import decok.dfcdvadstf.catframe.ui.render.state.ItemRenderState;
+import decok.dfcdvadstf.catframe.ui.render.state.TextRenderState;
 
 import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.Consumer;
 
 /**
- * GUI Render State Collector — fully mirrors 26.1.2 {@code GuiRenderState}.
+ * GUI Render State Collector — mirrors 26.1.2 {@code GuiRenderState}.
  *
  * <h3>Core Architecture</h3>
  * <p>Uses a <b>Strata + Node tree</b> layered structure to manage GUI element render order:</p>
@@ -26,24 +29,22 @@ import java.util.function.Consumer;
  * <h3>Correspondence with 26.1.2</h3>
  * <table>
  *   <tr><th>26.1.2</th><th>CatFrame 1.7.10</th></tr>
- *   <tr><td>{@code GuiRenderState.strata}</td><td>{@code strata} (List<Node>)</td></tr>
+ *   <tr><td>{@code GuiRenderState.strata}</td><td>{@code strata} (List&lt;Node&gt;)</td></tr>
  *   <tr><td>{@code GuiRenderState.current}</td><td>{@code current} (Node)</td></tr>
  *   <tr><td>{@code GuiItemRenderState}</td><td>{@link ItemRenderState}</td></tr>
- *   <tr><td>{@code GuiElementRenderState}</td><td>{@link ElementRenderState}</td></tr>
+ *   <tr><td>{@code GuiElementRenderState}</td><td>{@link GuiElementRenderState}</td></tr>
  *   <tr><td>{@code GuiTextRenderState}</td><td>{@link TextRenderState}</td></tr>
- *   <tr><td>{@code forEachItem/Element/Text}</td><td>{@link #forEachItem}/{@link #forEachElement}/{@link #forEachText}</td></tr>
+ *   <tr><td>{@code PictureInPictureRenderState}</td><td>{@link PictureInPictureRenderState}</td></tr>
+ *   <tr><td>{@code forEachItem/Element/Text/PictureInPicture}</td>
+ *       <td>{@link #forEachItem}/{@link #forEachElement}/{@link #forEachText}/{@link #forEachPictureInPicture}</td></tr>
  *   <tr><td>{@code nextStratum()}</td><td>{@link #nextStratum()}</td></tr>
  *   <tr><td>{@code blurBeforeThisStratum()}</td><td>{@link #blurBeforeThisStratum()}</td></tr>
  * </table>
  *
  * <h3>1.7.10 Adaptation</h3>
- * <p>26.1.2's GuiRenderState is for deferred rendering (collect state → unified GPU submit).
- * 1.7.10 uses GL immediate mode; GuiRenderState provides value through:</p>
- * <ul>
- *   <li><b>z-order management</b>: ensures GUI elements render in correct layer order</li>
- *   <li><b>State tracking</b>: records all rendered item positions for tooltip/click detection</li>
- *   <li><b>Frame lifecycle</b>: {@link #reset()} clears at frame start</li>
- * </ul>
+ * <p>26.1.2's GuiRenderState feeds a deferred GPU pipeline. The 1.7.10 port keeps the same
+ * collection contract: states carry their full draw payload and are submitted by
+ * {@link GuiRenderer} at the end of the frame.</p>
  */
 public class GuiRenderState {
 
@@ -60,7 +61,7 @@ public class GuiRenderState {
     @Nullable
     private ScreenRectangle lastElementBounds;
 
-    /** Item model identities rendered this frame (for deduplication) */
+    /** Item states rendered this frame — the item atlas sizes itself from this set. */
     private final Set<Object> itemModelIdentities = new HashSet<>();
 
     public GuiRenderState() {
@@ -69,7 +70,7 @@ public class GuiRenderState {
 
     // ==================== Stratum management ====================
 
-/**
+    /**
      * Create a new render layer.
      * <p>
      * Mirrors 26.1.2 {@code GuiRenderState.nextStratum()}.
@@ -116,6 +117,18 @@ public class GuiRenderState {
     // ==================== Element adding ====================
 
     /**
+     * Add a GUI element render state (blit, rectangle fill, replayed text, wrapped PiP content).
+     * <p>Mirrors 26.1.2 {@code GuiRenderState.addGuiElement(GuiElementRenderState)}.</p>
+     *
+     * @return true if successfully added (bounds non-null)
+     */
+    public boolean addElement(GuiElementRenderState elementState) {
+        if (!findAppropriateNode(elementState)) return false;
+        current.addElement(elementState);
+        return true;
+    }
+
+    /**
      * Add an item render state.
      * <p>
      * Auto-layering: decides target node based on bounds intersection/containment.
@@ -125,20 +138,10 @@ public class GuiRenderState {
      */
     public boolean addItem(ItemRenderState itemState) {
         if (!findAppropriateNode(itemState)) return false;
-        itemModelIdentities.add(itemState.getIdentity());
+        // The atlas identity key is finalised together with the item atlas; until then the state
+        // object itself is the (conservative, never-merging) key.
+        itemModelIdentities.add(itemState);
         current.addItem(itemState);
-        return true;
-    }
-
-    /**
-     * Add a GUI element render state (texture blit, rectangle fill, etc.).
-     * <p>Mirrors 26.1.2 {@code GuiRenderState.addGuiElement(GuiElementRenderState)}.</p>
-     *
-     * @return true if successfully added
-     */
-    public boolean addElement(ElementRenderState elementState) {
-        if (!findAppropriateNode(elementState)) return false;
-        current.addElement(elementState);
         return true;
     }
 
@@ -155,10 +158,22 @@ public class GuiRenderState {
     }
 
     /**
+     * Add a picture-in-picture render state.
+     * <p>Mirrors 26.1.2 {@code GuiRenderState.addPicturesInPictureState(...)}.</p>
+     *
+     * @return true if successfully added
+     */
+    public boolean addPicturesInPictureState(PictureInPictureRenderState pipState) {
+        if (!findAppropriateNode(pipState)) return false;
+        current.addPicturesInPictureState(pipState);
+        return true;
+    }
+
+    /**
      * Add element directly to current node (skip auto-layering).
      * <p>Mirrors 26.1.2 {@code GuiRenderState.addBlitToCurrentLayer()}.</p>
      */
-    public void addElementToCurrentLayer(ElementRenderState elementState) {
+    public void addElementToCurrentLayer(GuiElementRenderState elementState) {
         current.addElement(elementState);
     }
 
@@ -211,7 +226,8 @@ public class GuiRenderState {
         while (!found) {
             found = hasIntersection(bounds, node.elementStates)
                     || hasIntersection(bounds, node.itemStates)
-                    || hasIntersection(bounds, node.textStates);
+                    || hasIntersection(bounds, node.textStates)
+                    || hasIntersection(bounds, node.picturesInPictureStates);
             if (node.parent == null) break;
             if (!found) {
                 node = node.parent;
@@ -243,6 +259,26 @@ public class GuiRenderState {
     // ==================== Traversal ====================
 
     /**
+     * Iterate all element render states in Node tree order.
+     * <p>Mirrors 26.1.2 {@code GuiRenderState.forEachElement()}.</p>
+     * <p>
+     * The write node follows the visited node while the consumer runs, so states appended through
+     * {@link #addElementToCurrentLayer(GuiElementRenderState)} land in the node being visited.
+     */
+    public void forEachElement(Consumer<GuiElementRenderState> consumer, TraverseRange range) {
+        Node backup = current;
+        traverse(node -> {
+            if (node.elementStates != null) {
+                current = node;
+                for (GuiElementRenderState state : node.elementStates) {
+                    consumer.accept(state);
+                }
+            }
+        }, range);
+        current = backup;
+    }
+
+    /**
      * Iterate all item render states in Node tree order.
      * <p>Mirrors 26.1.2 {@code GuiRenderState.forEachItem()}.</p>
      */
@@ -257,20 +293,6 @@ public class GuiRenderState {
             }
         }, TraverseRange.ALL);
         current = backup;
-    }
-
-    /**
-     * Iterate all element render states in Node tree order.
-     * <p>Mirrors 26.1.2 {@code GuiRenderState.forEachElement()}.</p>
-     */
-    public void forEachElement(Consumer<ElementRenderState> consumer, TraverseRange range) {
-        traverse(node -> {
-            if (node.elementStates != null) {
-                for (ElementRenderState state : node.elementStates) {
-                    consumer.accept(state);
-                }
-            }
-        }, range);
     }
 
     /**
@@ -291,10 +313,27 @@ public class GuiRenderState {
     }
 
     /**
-     * Sort element list.
+     * Iterate all picture-in-picture render states in Node tree order.
+     * <p>Mirrors 26.1.2 {@code GuiRenderState.forEachPictureInPicture()}.</p>
+     */
+    public void forEachPictureInPicture(Consumer<PictureInPictureRenderState> consumer) {
+        Node backup = current;
+        traverse(node -> {
+            if (node.picturesInPictureStates != null) {
+                current = node;
+                for (PictureInPictureRenderState state : node.picturesInPictureStates) {
+                    consumer.accept(state);
+                }
+            }
+        }, TraverseRange.ALL);
+        current = backup;
+    }
+
+    /**
+     * Sort element list of every node.
      * <p>Mirrors 26.1.2 {@code GuiRenderState.sortElements()}.</p>
      */
-    public void sortElements(Comparator<ElementRenderState> comparator) {
+    public void sortElements(Comparator<GuiElementRenderState> comparator) {
         traverse(node -> {
             if (node.elementStates != null) {
                 node.elementStates.sort(comparator);
@@ -329,7 +368,7 @@ public class GuiRenderState {
 
     // ==================== Queries ====================
 
-    /** Gets all item model identities rendered this frame. */
+    /** Gets all item states rendered this frame. */
     public Set<Object> getItemModelIdentities() {
         return itemModelIdentities;
     }
@@ -337,6 +376,16 @@ public class GuiRenderState {
     /** Gets current write node. */
     public Node getCurrentNode() {
         return current;
+    }
+
+    /** True when nothing was collected this frame. */
+    public boolean isEmpty() {
+        for (Node node : strata) {
+            if (node.hasStates()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ==================== Frame lifecycle ====================
@@ -387,11 +436,13 @@ public class GuiRenderState {
         public Node up;
 
         @Nullable
-        public List<ElementRenderState> elementStates;
+        public List<GuiElementRenderState> elementStates;
         @Nullable
         public List<ItemRenderState> itemStates;
         @Nullable
         public List<TextRenderState> textStates;
+        @Nullable
+        public List<PictureInPictureRenderState> picturesInPictureStates;
 
         public Node(@Nullable Node parent) {
             this.parent = parent;
@@ -402,7 +453,7 @@ public class GuiRenderState {
             itemStates.add(state);
         }
 
-        public void addElement(ElementRenderState state) {
+        public void addElement(GuiElementRenderState state) {
             if (elementStates == null) elementStates = new ArrayList<>();
             elementStates.add(state);
         }
@@ -411,124 +462,15 @@ public class GuiRenderState {
             if (textStates == null) textStates = new ArrayList<>();
             textStates.add(state);
         }
-    }
 
-    // ==================== Render state data classes ====================
-
-/**
-     * Item render state — mirrors 26.1.2 {@code GuiItemRenderState}.
-     * <p>
-     * Records complete info for one GUI item render: item stack, position, bounds.
-     * Implements {@link ScreenArea} for auto-layering decisions.
-     */
-    public static class ItemRenderState implements ScreenArea {
-        private final ItemStack stack;
-        private final int x;
-        private final int y;
-        private final ScreenRectangle bounds;
-        /**
-         * Modelview matrix snapshot at collection time — mirrors 26.1.2 {@code GuiItemRenderState} pose matrix.
-         * <p>End-of-frame deferred rendering uses this to {@code glLoadMatrix} restoring call-site GL transform;
-         * may be null (no snapshot → draw with current GL state).</p>
-         */
-        @Nullable
-        private final float[] poseMatrix;
-
-        public ItemRenderState(ItemStack stack, int x, int y) {
-            this(stack, x, y, null);
+        public void addPicturesInPictureState(PictureInPictureRenderState state) {
+            if (picturesInPictureStates == null) picturesInPictureStates = new ArrayList<>();
+            picturesInPictureStates.add(state);
         }
 
-        public ItemRenderState(ItemStack stack, int x, int y, @Nullable float[] poseMatrix) {
-            this.stack = stack;
-            this.x = x;
-            this.y = y;
-            this.poseMatrix = poseMatrix;
-            // A standard GUI item occupies 16×16 pixels
-            this.bounds = new ScreenRectangle(x, y, 16, 16);
-        }
-
-        public ItemStack getStack() { return stack; }
-        public int getX() { return x; }
-        public int getY() { return y; }
-
-        /** Modelview matrix snapshot at collection time; may be null. */
-        @Nullable
-        public float[] getPoseMatrix() { return poseMatrix; }
-
-        /** Item model identity — for deduplication and tracking */
-        public Object getIdentity() {
-            return stack.getItem();
-        }
-
-        @Override
-        public ScreenRectangle bounds() {
-            return bounds;
-        }
-    }
-
-/**
-     * GUI element render state — mirrors 26.1.2 {@code GuiElementRenderState}.
-     * <p>
-     * Describes a 2D GUI draw operation (texture blit, rectangle fill, etc.).
-     * In 1.7.10 GL immediate mode, stores draw params for replay.
-     */
-    public static class ElementRenderState implements ScreenArea {
-        private final ScreenRectangle bounds;
-        @Nullable
-        private final ScreenRectangle scissorArea;
-
-        public ElementRenderState(ScreenRectangle bounds) {
-            this(bounds, null);
-        }
-
-        public ElementRenderState(ScreenRectangle bounds,
-                                  @Nullable ScreenRectangle scissorArea) {
-            this.bounds = bounds;
-            this.scissorArea = scissorArea;
-        }
-
-        @Nullable
-        public ScreenRectangle scissorArea() {
-            return scissorArea;
-        }
-
-        @Override
-        public ScreenRectangle bounds() {
-            return bounds;
-        }
-    }
-
-/**
-     * Text render state — mirrors 26.1.2 {@code GuiTextRenderState}.
-     * <p>
-     * Describes a single text draw operation.
-     */
-    public static class TextRenderState implements ScreenArea {
-        private final String text;
-        private final int x;
-        private final int y;
-        private final int color;
-        private final ScreenRectangle bounds;
-
-        public TextRenderState(String text, int x, int y, int color) {
-            this.text = text;
-            this.x = x;
-            this.y = y;
-            this.color = color;
-            // Simplified bounds: ~6px per char width, 8px height
-            // Exact calc needs Font object, approximation used here
-            int estimatedWidth = text.length() * 6;
-            this.bounds = new ScreenRectangle(x, y, estimatedWidth, 8);
-        }
-
-        public String getText() { return text; }
-        public int getX() { return x; }
-        public int getY() { return y; }
-        public int getColor() { return color; }
-
-        @Override
-        public ScreenRectangle bounds() {
-            return bounds;
+        boolean hasStates() {
+            return elementStates != null || itemStates != null
+                    || textStates != null || picturesInPictureStates != null;
         }
     }
 }

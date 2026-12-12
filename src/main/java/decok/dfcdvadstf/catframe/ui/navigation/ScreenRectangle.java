@@ -1,6 +1,7 @@
 package decok.dfcdvadstf.catframe.ui.navigation;
 
 import decok.dfcdvadstf.catframe.ui.layouts.ILayout;
+import decok.dfcdvadstf.catframe.ui.render.state.GuiPose;
 
 import javax.annotation.Nullable;
 
@@ -88,6 +89,40 @@ public final class ScreenRectangle {
 
     public boolean containsPoint(final int x, final int y) {
         return x >= this.left() && x < this.right() && y >= this.top() && y < this.bottom();
+    }
+
+    /**
+     * Transforms this rectangle by a 2D pose and returns the axis-aligned bounds of the result.
+     * <p>
+     * Counterpart of 26.1.2 {@code ScreenRectangle.transformAxisAligned(Matrix3x2fc)}; deferred GUI
+     * states use it so that auto-layering bounds and scissor regions follow the pose that was
+     * active when the state was recorded.
+     * </p>
+     *
+     * @param pose pose to apply; an identity pose returns this rectangle unchanged
+     * @return the axis-aligned bounds of the transformed rectangle
+     */
+    public ScreenRectangle transformAxisAligned(final GuiPose pose) {
+        if (pose == null || pose.isIdentity()) {
+            return this;
+        }
+        final float right = this.x + this.width;
+        final float bottom = this.y + this.height;
+
+        final float x0 = pose.transformX(this.x, this.y);
+        final float y0 = pose.transformY(this.x, this.y);
+        final float x1 = pose.transformX(right, this.y);
+        final float y1 = pose.transformY(right, this.y);
+        final float x2 = pose.transformX(right, bottom);
+        final float y2 = pose.transformY(right, bottom);
+        final float x3 = pose.transformX(this.x, bottom);
+        final float y3 = pose.transformY(this.x, bottom);
+
+        final int left = Math.round(Math.min(Math.min(x0, x1), Math.min(x2, x3)));
+        final int top = Math.round(Math.min(Math.min(y0, y1), Math.min(y2, y3)));
+        final int maxX = Math.round(Math.max(Math.max(x0, x1), Math.max(x2, x3)));
+        final int maxY = Math.round(Math.max(Math.max(y0, y1), Math.max(y2, y3)));
+        return new ScreenRectangle(left, top, maxX - left, maxY - top);
     }
 
     @Override

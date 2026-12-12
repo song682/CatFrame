@@ -13,6 +13,12 @@ import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.ui.navigation.ScreenRectangle;
 import decok.dfcdvadstf.catframe.ui.render.GuiRenderState;
 import decok.dfcdvadstf.catframe.ui.render.pip.*;
+import decok.dfcdvadstf.catframe.ui.render.state.BlitRenderState;
+import decok.dfcdvadstf.catframe.ui.render.state.ColoredRectangleRenderState;
+import decok.dfcdvadstf.catframe.ui.render.state.GuiPose;
+import decok.dfcdvadstf.catframe.ui.render.state.GuiTextureRef;
+import decok.dfcdvadstf.catframe.ui.render.state.ItemRenderState;
+import decok.dfcdvadstf.catframe.ui.render.state.TextRenderState;
 import decok.dfcdvadstf.catframe.ui.screens.Screen;
 import decok.dfcdvadstf.catframe.ui.screens.inventory.tooltip.ClientTooltipComponent;
 import decok.dfcdvadstf.catframe.ui.screens.inventory.tooltip.ClientTooltipPositioner;
@@ -96,6 +102,13 @@ public class GuiGraphicsExtractor {
 
     /** Complete layered state collector (aligned with 26.1.2 GuiRenderState) */
     public final GuiRenderState renderState;
+
+    /**
+     * 2D pose stack applied to every recorded state — counterpart of 26.1.2
+     * {@code GuiGraphicsExtractor.pose()}. States store a detached {@link GuiPose#copy()} snapshot,
+     * so the transform that was active at collection time survives until the frame is flushed.
+     */
+    private final GuiPose pose = new GuiPose();
 
     /** Delayed tooltip — corresponds to 26.1.2 {@code GuiGraphics.deferredTooltip} */
     @Nullable
@@ -1119,6 +1132,104 @@ public class GuiGraphicsExtractor {
     private static boolean isItemGlintPhase(RenderPhase phase) {
         return phase != null
                 && phase != RenderPhase.BLOCK_WORLD;
+    }
+
+    // ==================== Deferred state recording ====================
+
+    /**
+     * Pose stack applied to every state recorded from now on.
+     * <p>Counterpart of 26.1.2 {@code GuiGraphicsExtractor.pose()}.</p>
+     */
+    public GuiPose pose() {
+        return pose;
+    }
+
+    /**
+     * Pushes a scissor region (GUI space) onto the scissor stack; the region follows the current
+     * pose, exactly like 26.1.2 {@code enableScissor}.
+     */
+    public void enableScissor(int x0, int y0, int x1, int y1) {
+        scissorStack.push(new ScreenRectangle(x0, y0, x1 - x0, y1 - y0).transformAxisAligned(pose));
+    }
+
+    /** Pops the innermost scissor region — counterpart of 26.1.2 {@code disableScissor}. */
+    public void disableScissor() {
+        scissorStack.pop();
+    }
+
+    /** Records a solid colour rectangle. */
+    public void fill(int x0, int y0, int x1, int y1, int color) {
+        fillGradient(x0, y0, x1, y1, color, color);
+    }
+
+    /** Records a vertical gradient rectangle ({@code color1} at the top edge, {@code color2} at the bottom). */
+    public void fillGradient(int x0, int y0, int x1, int y1, int color1, int color2) {
+        renderState.addElement(new ColoredRectangleRenderState(
+                x0, y0, x1, y1, color1, color2, pose.copy(), scissorStack.peek()));
+    }
+
+    /** Records a textured blit with pixel-space UV origin, mirroring vanilla {@code drawTexturedModalRect}. */
+    public void blit(ResourceLocation texture, int x, int y, float u, float v,
+                     int width, int height, int textureWidth, int textureHeight) {
+        blit(texture, x, y, u, v, width, height, textureWidth, textureHeight, 0xFFFFFFFF);
+    }
+
+    /** Records a tinted textured blit with pixel-space UV origin. */
+    public void blit(ResourceLocation texture, int x, int y, float u, float v,
+                     int width, int height, int textureWidth, int textureHeight, int color) {
+        if (texture == null) {
+            throw new IllegalArgumentException("Blit texture must not be null");
+        }
+        if (textureWidth <= 0 || textureHeight <= 0) {
+            throw new IllegalArgumentException("Texture size must be positive: "
+                    + textureWidth + "x" + textureHeight);
+        }
+        recordBlit(texture, x, y, x + width, y + height,
+                u / textureWidth, (u + width) / textureWidth,
+                v / textureHeight, (v + height) / textureHeight, color);
+    }
+
+    /**
+     * Records a blit given already normalized UVs (0..1 inside the texture).
+     * <p>Textures declared in the UI atlas are resolved to the atlas binding plus sprite UVs;
+     * everything else keeps its own texture binding — the same routing the immediate draw methods use.</p>
+     */
+    private void recordBlit(ResourceLocation texture, float x0, float y0, float x1, float y1,
+                            float u0, float u1, float v0, float v1, int color) {
+        DrawBinding binding = resolve(texture);
+        float uu0 = binding.sprite != null ? mapU(binding.sprite, u0) : u0;
+        float uu1 = binding.sprite != null ? mapU(binding.sprite, u1) : u1;
+        float vv0 = binding.sprite != null ? mapV(binding.sprite, v0) : v0;
+        float vv1 = binding.sprite != null ? mapV(binding.sprite, v1) : v1;
+        renderState.addElement(new BlitRenderState(GuiTextureRef.of(binding.bind),
+                x0, y0, x1, y1, uu0, uu1, vv0, vv1, color, pose.copy(), scissorStack.peek()));
+    }
+
+    /** Records a text draw with drop shadow. */
+    public void text(FontRenderer font, String str, int x, int y, int color) {
+        text(font, str, x, y, color, true);
+    }
+
+    /** Records a text draw; the state is replayed through {@code FontRenderer} at flush time. */
+    public void text(FontRenderer font, String str, int x, int y, int color, boolean shadow) {
+        if (str == null || str.isEmpty()) {
+            return;
+        }
+        renderState.addText(new TextRenderState(font, str, x, y, color, shadow,
+                pose.copy(), scissorStack.peek()));
+    }
+
+    /**
+     * Records a GUI item for the deferred pipeline.
+     * <p>Items are drawn into the GUI item atlas by the renderer and then blitted as ordinary
+     * quads; {@code oversized_in_gui} items keep the picture-in-picture path.</p>
+     */
+    public void addItemState(ItemStack stack, int x, int y) {
+        if (stack == null || stack.getItem() == null) {
+            return;
+        }
+        renderState.addItem(new ItemRenderState(stack, x, y, pose.copy(),
+                ModelRegistry.isOversizedInGui(stack.getItem())));
     }
 
     // ==================== State access ====================

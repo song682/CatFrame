@@ -10,6 +10,7 @@ import decok.dfcdvadstf.catframe.ui.render.state.TextRenderState;
 import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
  * GUI Render State Collector — mirrors 26.1.2 {@code GuiRenderState}.
@@ -175,6 +176,33 @@ public class GuiRenderState {
      */
     public void addElementToCurrentLayer(GuiElementRenderState elementState) {
         current.addElement(elementState);
+    }
+
+    /**
+     * Removes and returns every picture-in-picture state matching {@code filter}, in node order.
+     * <p>
+     * Used by the early oversized-item drain: a state drawn ahead of the end-of-frame pass has to
+     * leave the tree, otherwise the frame renderer would draw it a second time.
+     * </p>
+     *
+     * @param filter predicate selecting the states to drain
+     * @return the drained states, in traversal order
+     */
+    public List<PictureInPictureRenderState> drainPicturesInPicture(
+            Predicate<PictureInPictureRenderState> filter) {
+        List<PictureInPictureRenderState> drained = new ArrayList<>();
+        traverse(node -> {
+            if (node.picturesInPictureStates != null) {
+                for (Iterator<PictureInPictureRenderState> it = node.picturesInPictureStates.iterator(); it.hasNext(); ) {
+                    PictureInPictureRenderState state = it.next();
+                    if (filter.test(state)) {
+                        it.remove();
+                        drained.add(state);
+                    }
+                }
+            }
+        }, TraverseRange.ALL);
+        return drained;
     }
 
     // ==================== Auto-layering ====================

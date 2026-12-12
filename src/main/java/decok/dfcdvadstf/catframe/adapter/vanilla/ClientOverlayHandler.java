@@ -7,6 +7,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import decok.dfcdvadstf.catframe.CatFrame;
 import decok.dfcdvadstf.catframe.Tags;
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.components.toast.SimpleToast;
 import decok.dfcdvadstf.catframe.ui.components.toast.ToastOverlay;
 import decok.dfcdvadstf.catframe.ui.overlay.OverlayManager;
@@ -75,6 +76,10 @@ public class ClientOverlayHandler {
 
     /**
      * Render HUD-context overlays after the vanilla HUD is drawn.
+     * <p>
+     * HUD overlays are collected into their own deferred frame and flushed right after, so the pass
+     * never mixes with a screen frame.
+     * </p>
      */
     @SubscribeEvent
     public void onRenderGameOverlay(RenderGameOverlayEvent.Post event) {
@@ -85,17 +90,25 @@ public class ClientOverlayHandler {
         if (mc.gameSettings.hideGUI || mc.thePlayer == null) {
             return;
         }
+        GuiGraphicsExtractor graphics = GuiGraphicsExtractor.getInstance();
+        graphics.resetForNewFrame();
         OverlayManager.INSTANCE.renderHud(event.partialTicks);
+        graphics.extractDeferredElements();
     }
 
     /**
-     * Render screen-context ({@code SCREEN} / {@code BOTH}) overlays after any screen is drawn.
+     * Render screen-context ({@code SCREEN} / {@code BOTH}) overlays after any screen is drawn,
+     * then run the end-of-frame pass for the whole collected frame.
+     * <p>
      * Fires for all {@code GuiScreen}s — vanilla main menu included — and never touches
      * {@code thePlayer}, so it is NPE-safe outside a world. Runs at {@code LOWEST} priority
-     * so overlays land on top of everything else drawn by {@code DrawScreenEvent} listeners.
+     * so overlays land on top of everything else drawn by {@code DrawScreenEvent} listeners, and
+     * so the deferred frame is submitted after every listener has finished collecting.
+     * </p>
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onDrawScreenPost(DrawScreenEvent.Post event) {
         OverlayManager.INSTANCE.renderAll(event.mouseX, event.mouseY, event.renderPartialTicks);
+        GuiGraphicsExtractor.getInstance().extractDeferredElements();
     }
 }

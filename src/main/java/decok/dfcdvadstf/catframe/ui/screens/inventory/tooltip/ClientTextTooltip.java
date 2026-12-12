@@ -2,6 +2,7 @@ package decok.dfcdvadstf.catframe.ui.screens.inventory.tooltip;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.components.FontHelper;
 import net.minecraft.client.gui.FontRenderer;
 
@@ -31,7 +32,7 @@ public class ClientTextTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public void renderText(FontRenderer font, int x, int y) {
-        FontHelper.draw(text, x, y, null);
+    public void extractText(GuiGraphicsExtractor graphics, FontRenderer font, int x, int y) {
+        FontHelper.draw(graphics, text, x, y, null);
     }
 }

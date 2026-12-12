@@ -1,5 +1,6 @@
 package decok.dfcdvadstf.catframe.ui.components;
 
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Style;
 import decok.dfcdvadstf.catframe.ui.Text;
 import net.minecraft.client.Minecraft;
@@ -66,6 +67,44 @@ public final class FontHelper {
      */
     public static int drawTranslatable(String key, int x, int y, Style style, Object... args) {
         return draw(Text.translatable(style, key, args), x, y, null);
+    }
+
+    /**
+     * Records styled text into the deferred frame, resolving legacy {@code §} codes exactly like
+     * {@link #draw(Text, int, int, Style)} and recording the result as a text state.
+     *
+     * @param graphics deferred graphics context
+     * @param text     the Text to record
+     * @param x        X position
+     * @param y        Y position
+     * @param style    base style (may be null)
+     * @return the width of the recorded text
+     */
+    public static int draw(GuiGraphicsExtractor graphics, Text text, int x, int y, Style style) {
+        if (graphics == null || text == null) return 0;
+
+        FontRenderer font = Minecraft.getMinecraft().fontRenderer;
+
+        // The parameter acts as a base style the Text tree renders on top of;
+        // every node's own style wins over inherited values (see Text#getFormattedString).
+        Style baseStyle = (style != null) ? style : Style.EMPTY;
+        String str = text.getFormattedString(baseStyle);
+        if (str.isEmpty()) return 0;
+
+        // The color parameter only applies until the first § color code inside
+        // the string; take it from the root node's effective color.
+        Style rootStyle = (text.getStyle() != null) ? text.getStyle().applyTo(baseStyle) : baseStyle;
+        int color = resolveColor(rootStyle, 0xFFFFFF);
+
+        graphics.text(font, str, x, y, color, true);
+        return font.getStringWidth(str);
+    }
+
+    /**
+     * Records a plain string with a style into the deferred frame.
+     */
+    public static int draw(GuiGraphicsExtractor graphics, String text, int x, int y, Style style) {
+        return draw(graphics, Text.literal(text, style), x, y, null);
     }
 
     /**

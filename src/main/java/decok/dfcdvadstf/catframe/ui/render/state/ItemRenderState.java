@@ -27,16 +27,22 @@ public final class ItemRenderState implements ScreenArea {
     private final int x;
     private final int y;
     private final ScreenRectangle bounds;
+
+    @Nullable
+    private final ScreenRectangle scissorArea;
+
     private final boolean oversized;
 
     /**
-     * @param stack     item stack to draw
-     * @param x         slot origin X in local GUI space
-     * @param y         slot origin Y in local GUI space
-     * @param pose      detached pose snapshot at collection time
-     * @param oversized whether the item is declared {@code oversized_in_gui}
+     * @param stack       item stack to draw
+     * @param x           slot origin X in local GUI space
+     * @param y           slot origin Y in local GUI space
+     * @param pose        detached pose snapshot at collection time
+     * @param scissorArea scissor region captured at collection time, or {@code null}
+     * @param oversized   whether the item is declared {@code oversized_in_gui}
      */
-    public ItemRenderState(ItemStack stack, int x, int y, GuiPose pose, boolean oversized) {
+    public ItemRenderState(ItemStack stack, int x, int y, GuiPose pose,
+                           @Nullable ScreenRectangle scissorArea, boolean oversized) {
         if (stack == null) {
             throw new IllegalArgumentException("Item stack must not be null");
         }
@@ -47,6 +53,7 @@ public final class ItemRenderState implements ScreenArea {
         this.pose = pose;
         this.x = x;
         this.y = y;
+        this.scissorArea = scissorArea;
         this.oversized = oversized;
         this.bounds = new ScreenRectangle(x, y, SLOT_SIZE, SLOT_SIZE).transformAxisAligned(pose);
     }
@@ -76,12 +83,9 @@ public final class ItemRenderState implements ScreenArea {
         return bounds;
     }
 
-    /**
-     * Scissor region captured for this item; items never clip themselves inside the atlas, so this
-     * is always {@code null} and the surrounding element states decide the clipping.
-     */
+    /** Scissor region captured at collection time, or {@code null} when the item is not clipped. */
     @Nullable
     public ScreenRectangle scissorArea() {
-        return null;
+        return scissorArea;
     }
 }

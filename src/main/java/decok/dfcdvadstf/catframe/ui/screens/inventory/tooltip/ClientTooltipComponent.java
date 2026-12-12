@@ -2,6 +2,7 @@ package decok.dfcdvadstf.catframe.ui.screens.inventory.tooltip;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.world.tooltip.TooltipComponent;
 import net.minecraft.client.gui.FontRenderer;
 
@@ -75,15 +76,17 @@ public interface ClientTooltipComponent {
     }
 
     /**
-     * Renders the text.
+     * Records the text of this line into the deferred frame.
+     * <p>Mirrors 26.1.2 {@code ClientTooltipComponent.extractText(GuiGraphics, Font, int, int)}.</p>
      */
-    default void renderText(FontRenderer font, int x, int y) {
+    default void extractText(GuiGraphicsExtractor graphics, FontRenderer font, int x, int y) {
     }
 
     /**
-     * Renders the image component.
+     * Records the image component of this line into the deferred frame.
+     * <p>Mirrors 26.1.2 {@code ClientTooltipComponent.extractImage(Font, int, int, int, int, GuiGraphics)}.</p>
      */
-    default void renderImage(FontRenderer font, int x, int y, int w, int h) {
+    default void extractImage(FontRenderer font, int x, int y, int w, int h, GuiGraphicsExtractor graphics) {
     }
 
     /**

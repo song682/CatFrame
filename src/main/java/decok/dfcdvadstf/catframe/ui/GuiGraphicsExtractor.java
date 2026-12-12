@@ -12,11 +12,15 @@ import decok.dfcdvadstf.catframe.model.render.pipeline.RenderSubmit;
 import decok.dfcdvadstf.catframe.model.state.item.ItemStateModel;
 import decok.dfcdvadstf.catframe.ui.navigation.ScreenRectangle;
 import decok.dfcdvadstf.catframe.ui.render.GuiRenderState;
+import decok.dfcdvadstf.catframe.ui.render.GuiRenderer;
 import decok.dfcdvadstf.catframe.ui.render.pip.*;
 import decok.dfcdvadstf.catframe.ui.render.state.BlitRenderState;
 import decok.dfcdvadstf.catframe.ui.render.state.ColoredRectangleRenderState;
+import decok.dfcdvadstf.catframe.ui.render.state.GuiElementRenderState;
 import decok.dfcdvadstf.catframe.ui.render.state.GuiPose;
+import decok.dfcdvadstf.catframe.ui.render.state.GuiRenderPipeline;
 import decok.dfcdvadstf.catframe.ui.render.state.GuiTextureRef;
+import decok.dfcdvadstf.catframe.ui.render.state.GuiVertexSink;
 import decok.dfcdvadstf.catframe.ui.render.state.ItemRenderState;
 import decok.dfcdvadstf.catframe.ui.render.state.TextRenderState;
 import decok.dfcdvadstf.catframe.ui.screens.Screen;
@@ -119,10 +123,11 @@ public class GuiGraphicsExtractor {
     private Style clickableTextStyle;
 
     /**
-     * In-frame PiP (Picture-in-Picture) submission queue — corresponds to the PiP state collected by 26.1.2 {@code GuiRenderState}.
-     * <p>3D block models / GUI entities / oversized items are queued during the collection phase and dispatched for rendering by type at the end of the frame flush.</p>
+     * Deferred frame renderer — the only place a recorded GUI frame touches GL.
+     * <p>Shares the PiP dispatch table, so picture-in-picture states collected into
+     * {@link #renderState} are drawn in the same pass as the batched 2D elements.</p>
      */
-    private final List<PictureInPictureRenderState> deferredPip = new ArrayList<>();
+    private final GuiRenderer renderer;
 
     /** PiP dispatch table: runtime type of state → corresponding renderer — corresponds to the 26.1.2 {@code PictureInPictureRenderer} registry. */
     private final Map<Class<? extends PictureInPictureRenderState>, PictureInPictureRenderer<?>> pipDispatchTable =
@@ -162,6 +167,7 @@ public class GuiGraphicsExtractor {
         // Register PiP renderer dispatch table (construction-time constants, not cleared between frames)
         registerPip(new OversizedItemPipRenderer(itemDrawer));
         registerPip(new EntityPipRenderer());
+        this.renderer = new GuiRenderer(pipDispatchTable);
         UiTextureAtlasManager textureAtlasManager = new UiTextureAtlasManager();
 
     }
@@ -190,14 +196,13 @@ public class GuiGraphicsExtractor {
     /**
      * Renders an item in the GUI at the given slot origin.
      * <p>
-     * Corresponds to 26.1.2 {@code GuiGraphics.item()}. Unlike the high-version, which extracts a
-     * {@code GuiItemRenderState} for the deferred pipeline to consume, this method draws the model
-     * <b>immediately</b> using the current GL modelview matrix, translated to the slot origin — the
-     * matrix is valid at the call point, so no snapshot is needed for this path.
+     * Corresponds to 26.1.2 {@code GuiGraphics.item()}: the item is recorded as a state carrying the
+     * slot transform captured at the call point, and drawn during the end-of-frame pass so that it
+     * keeps its layer relative to the surrounding elements.
      * <p>
-     * The single exception is {@code oversized_in_gui=true} items: their geometry overflows the 16×16
-     * slot, so they are queued into the PiP channel and drawn at the end-of-frame flush, above all
-     * content drawn later in the same frame (see {@link #deferOversizedGuiItem(ItemStack)}).
+     * {@code oversized_in_gui=true} items leave through the PiP channel instead, so their geometry
+     * can overflow the 16×16 slot above everything drawn later in the frame
+     * (see {@link #deferOversizedGuiItem(ItemStack)}).
      * <p>
      * Only items with registered CatFrame models (via {@link ModelRegistry#hasItemModel}), or items
      * owning a {@link IItemRenderSpecialProvider}, go through this path; other items are handled by
@@ -212,15 +217,23 @@ public class GuiGraphicsExtractor {
         if (!ModelRegistry.hasItemModel(stack.getItem())
                 && SpecialRenderRegistry.getProvider(stack.getItem()) == null) return;
 
+        float[] pose;
         GL11.glPushMatrix();
         try {
             GL11.glTranslatef(x, y, GUI_ITEM_Z);
-            // Oversized items leave through the PiP channel; everything else draws right here
+            // Oversized items leave through the PiP channel
             if (deferOversizedGuiItem(stack)) return;
-            drawItemModel(stack, null);
+            pose = captureModelViewMatrix();
         } finally {
             GL11.glPopMatrix();
         }
+
+        if (!this.frameActive) {
+            // No end-of-frame pass on this path (draws outside a screen frame) — draw right here.
+            drawItemModel(stack, pose);
+            return;
+        }
+        renderState.addElement(new DeferredItemRenderState(stack, pose, scissorStack.peek()));
     }
 
     /**
@@ -251,7 +264,7 @@ public class GuiGraphicsExtractor {
         float[] pose = captureModelViewMatrix();
         // Slot rectangle derived from the pose translation (GUI ortho: 1 unit == 1 pixel, no rotation)
         ScreenRectangle bounds = new ScreenRectangle(Math.round(pose[12]), Math.round(pose[13]), 16, 16);
-        deferredPip.add(new OversizedItemRenderState(stack, pose, bounds));
+        renderState.addPicturesInPictureState(new OversizedItemRenderState(stack, pose, bounds));
         return true;
     }
 
@@ -319,6 +332,54 @@ public class GuiGraphicsExtractor {
     }
 
     /**
+     * Deferred GUI item element — records the item together with the slot transform captured at the
+     * call point and replays the model draw during the end-of-frame pass.
+     * <p>
+     * Interim element between the immediate item path and the GUI item atlas: it keeps items in the
+     * same sorted element list as the surrounding quads, so item layering is decided by the state
+     * tree instead of by draw order.
+     * </p>
+     */
+    private static final class DeferredItemRenderState extends GuiElementRenderState {
+
+        private final ItemStack stack;
+        private final float[] pose;
+
+        DeferredItemRenderState(ItemStack stack, float[] pose, @Nullable ScreenRectangle scissorArea) {
+            super(new ScreenRectangle(Math.round(pose[12]), Math.round(pose[13]), 16, 16),
+                    scissorArea, new GuiPose());
+            this.stack = stack;
+            this.pose = pose;
+        }
+
+        @Override
+        public GuiRenderPipeline pipeline() {
+            return GuiRenderPipeline.PIP;
+        }
+
+        @Nullable
+        @Override
+        public GuiTextureRef texture() {
+            return null;
+        }
+
+        @Override
+        public void buildVertices(GuiVertexSink sink) {
+            // Replayed state — geometry comes from the item model inside replay().
+        }
+
+        @Override
+        public boolean isReplayed() {
+            return true;
+        }
+
+        @Override
+        public void replay() {
+            GuiGraphicsExtractor.getInstance().drawItemModel(stack, pose);
+        }
+    }
+
+    /**
      * Capture current modelview matrix — for end-of-frame deferred rendering to restore
      * the GL transform at the call site.
      */
@@ -345,7 +406,7 @@ public class GuiGraphicsExtractor {
     public void entity(EntityLivingBase entity, int scale, float lookX, float lookY, int x, int y) {
         if (entity == null) return;
         float[] pose = captureModelViewMatrix();
-        deferredPip.add(new GuiEntityRenderState(
+        renderState.addPicturesInPictureState(new GuiEntityRenderState(
                 entity, scale, lookX, lookY, pose, new ScreenRectangle(x, y, 16, 16), null));
     }
 
@@ -370,31 +431,6 @@ public class GuiGraphicsExtractor {
     }
 
     // ==================== Texture stretching ====================
-
-    /** Batch-collected quads (screen coords + final UV + alpha), submitted together by endBatch. */
-    private static final class BatchQuad {
-        final float x, y, w, h;
-        final float u1, v1, u2, v2;
-        final float alpha;
-
-        BatchQuad(float x, float y, float w, float h,
-                  float u1, float v1, float u2, float v2, float alpha) {
-            this.x = x;
-            this.y = y;
-            this.w = w;
-            this.h = h;
-            this.u1 = u1;
-            this.v1 = v1;
-            this.u2 = u2;
-            this.v2 = v2;
-            this.alpha = alpha;
-        }
-    }
-
-    /** Current batch collection queue (cleared at beginBatch). */
-    private final List<BatchQuad> batch = new ArrayList<>();
-    /** Batch in progress flag. */
-    private boolean inBatch;
 
     /**
      * Draw binding resolution result: actual bound texture + atlas sprite (non-null means UV uses sprite).
@@ -426,61 +462,21 @@ public class GuiGraphicsExtractor {
     }
 
     /**
-     * Begins a batched draw scope: binds the UI atlas once, subsequent atlas
-     * draws only collect quads, {@code endBatch()} submits them in one draw.
+     * Begins a batched draw scope.
+     * <p>
+     * Kept for API compatibility: batching is automatic now — the frame renderer groups every
+     * recorded element sharing (pipeline, texture, scissor) into a single draw, so no manual scope
+     * is required.
+     * </p>
      */
     public void beginBatch() {
-        batch.clear();
-        inBatch = true;
-        bindAndPrepare(UiTextureAtlasManager.getAtlasLocation());
     }
 
     /**
-     * Ends the batched draw scope and submits all collected quads in one draw.
+     * Ends the batched draw scope started by {@link #beginBatch()}.
+     * <p>Kept for API compatibility; see {@link #beginBatch()}.</p>
      */
     public void endBatch() {
-        if (!inBatch) {
-            return;
-        }
-        inBatch = false;
-        if (!batch.isEmpty()) {
-            Tessellator t = Tessellator.instance;
-            t.startDrawingQuads();
-            for (BatchQuad q : batch) {
-                GL11.glColor4f(1.0f, 1.0f, 1.0f, q.alpha);
-                t.addVertexWithUV(q.x, q.y + q.h, 0.0D, q.u1, q.v2);
-                t.addVertexWithUV(q.x + q.w, q.y + q.h, 0.0D, q.u2, q.v2);
-                t.addVertexWithUV(q.x + q.w, q.y, 0.0D, q.u2, q.v1);
-                t.addVertexWithUV(q.x, q.y, 0.0D, q.u1, q.v1);
-            }
-            t.draw();
-            batch.clear();
-        }
-        cleanup();
-    }
-
-    /**
-     * Non-atlas draw encountered during batch: flush collected atlas quads (one draw),
-     * then let the draw proceed via its original path.
-     */
-    private void flushBatch() {
-        boolean wasInBatch = inBatch;
-        inBatch = false;
-        if (!batch.isEmpty()) {
-            Tessellator t = Tessellator.instance;
-            t.startDrawingQuads();
-            for (BatchQuad q : batch) {
-                GL11.glColor4f(1.0f, 1.0f, 1.0f, q.alpha);
-                t.addVertexWithUV(q.x, q.y + q.h, 0.0D, q.u1, q.v2);
-                t.addVertexWithUV(q.x + q.w, q.y + q.h, 0.0D, q.u2, q.v2);
-                t.addVertexWithUV(q.x + q.w, q.y, 0.0D, q.u2, q.v1);
-                t.addVertexWithUV(q.x, q.y, 0.0D, q.u1, q.v1);
-            }
-            t.draw();
-            batch.clear();
-        }
-        cleanup();
-        inBatch = wasInBatch;
     }
 
     /**
@@ -495,25 +491,23 @@ public class GuiGraphicsExtractor {
     }
 
     /**
-     * Batch mode: collects a quad; non-batch mode: immediately addVertex to current Tessellator.
-     * UV input is normalized pixels [0,1], mapped to atlas UV when sprite is non-null.
+     * Records a textured quad into the deferred frame.
+     * <p>UV input is normalized pixels [0,1], mapped to atlas UV when the binding carries a sprite.</p>
      */
-    private void emitQuad(Tessellator t, int sx, int sy, int sw, int sh,
-            float u1, float v1, float u2, float v2, float alpha,
-            @Nullable TextureAtlasSprite sprite) {
-        float uu1 = sprite != null ? mapU(sprite, u1) : u1;
-        float uu2 = sprite != null ? mapU(sprite, u2) : u2;
-        float vv1 = sprite != null ? mapV(sprite, v1) : v1;
-        float vv2 = sprite != null ? mapV(sprite, v2) : v2;
-        if (inBatch) {
-            batch.add(new BatchQuad(sx, sy, sw, sh, uu1, vv1, uu2, vv2, alpha));
-            return;
+    private void recordQuad(DrawBinding binding, int sx, int sy, int sw, int sh,
+                            float u1, float v1, float u2, float v2, float alpha) {
+        if (binding.bind == null) {
+            throw new IllegalArgumentException("Deferred GUI draw requires a texture");
         }
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, alpha);
-        t.addVertexWithUV(sx, sy + sh, 0.0D, uu1, vv2);
-        t.addVertexWithUV(sx + sw, sy + sh, 0.0D, uu2, vv2);
-        t.addVertexWithUV(sx + sw, sy, 0.0D, uu2, vv1);
-        t.addVertexWithUV(sx, sy, 0.0D, uu1, vv1);
+        float uu1 = binding.sprite != null ? mapU(binding.sprite, u1) : u1;
+        float uu2 = binding.sprite != null ? mapU(binding.sprite, u2) : u2;
+        float vv1 = binding.sprite != null ? mapV(binding.sprite, v1) : v1;
+        float vv2 = binding.sprite != null ? mapV(binding.sprite, v2) : v2;
+        int alphaByte = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
+        int color = (alphaByte << 24) | 0x00FFFFFF;
+        renderState.addElement(new BlitRenderState(GuiTextureRef.of(binding.bind),
+                sx, sy, sx + sw, sy + sh, uu1, uu2, vv1, vv2, color,
+                pose.copy(), scissorStack.peek()));
     }
 
     // ──── Strategy interface ────
@@ -602,63 +596,44 @@ public class GuiGraphicsExtractor {
             }
         }
 
-        // [Render three-domain architecture] Atlas routing: catframe:gui textures resolve to atlas binding + sprite UV;
-        // If in batch and non-atlas texture, flush collected quads first, then draw via original path.
         DrawBinding b = resolve(texture);
-        if (inBatch && b.sprite == null) {
-            flushBatch();
-        }
-        boolean batched = inBatch && b.sprite != null;
-        if (!batched) {
-            bindAndPrepare(b.bind);
-        }
-        Tessellator t = Tessellator.instance;
-        if (!batched) {
-            t.startDrawingQuads();
-        }
 
         // Top-left corner
-        emitQuad(t, x, y, edgeL, edgeT, 0, 0, (float) edgeL / texW, (float) edgeT / texH, 1.0F, b.sprite);
+        recordQuad(b, x, y, edgeL, edgeT, 0, 0, (float) edgeL / texW, (float) edgeT / texH, 1.0F);
         // Top-right corner
-        emitQuad(t, x + w - edgeR, y, edgeR, edgeT, (float) (texW - edgeR) / texW, 0, 1.0F, (float) edgeT / texH, 1.0F, b.sprite);
+        recordQuad(b, x + w - edgeR, y, edgeR, edgeT, (float) (texW - edgeR) / texW, 0, 1.0F, (float) edgeT / texH, 1.0F);
         // Bottom-left corner
-        emitQuad(t, x, y + h - edgeB, edgeL, edgeB, 0, (float) (texH - edgeB) / texH, (float) edgeL / texW, 1.0F, 1.0F, b.sprite);
+        recordQuad(b, x, y + h - edgeB, edgeL, edgeB, 0, (float) (texH - edgeB) / texH, (float) edgeL / texW, 1.0F, 1.0F);
         // Bottom-right corner
-        emitQuad(t, x + w - edgeR, y + h - edgeB, edgeR, edgeB,
-                (float) (texW - edgeR) / texW, (float) (texH - edgeB) / texH, 1.0F, 1.0F, 1.0F, b.sprite);
+        recordQuad(b, x + w - edgeR, y + h - edgeB, edgeR, edgeB,
+                (float) (texW - edgeR) / texW, (float) (texH - edgeB) / texH, 1.0F, 1.0F, 1.0F);
 
         // Top edge (tiled horizontally)
         if (innerW > 0) {
-            addTiledQuad(t, x + edgeL, y, innerW, edgeT, edgeL, 0, texInnerW, edgeT, texW, texH, b.sprite);
+            recordTiledQuads(b, x + edgeL, y, innerW, edgeT, edgeL, 0, texInnerW, edgeT, texW, texH);
         }
         // Bottom edge (tiled horizontally)
         if (innerW > 0) {
-            addTiledQuad(t, x + edgeL, y + h - edgeB, innerW, edgeB, edgeL, texH - edgeB, texInnerW, edgeB, texW, texH, b.sprite);
+            recordTiledQuads(b, x + edgeL, y + h - edgeB, innerW, edgeB, edgeL, texH - edgeB, texInnerW, edgeB, texW, texH);
         }
         // Left edge (tiled vertically)
         if (innerH > 0) {
-            addTiledQuad(t, x, y + edgeT, edgeL, innerH, 0, edgeT, edgeL, texInnerH, texW, texH, b.sprite);
+            recordTiledQuads(b, x, y + edgeT, edgeL, innerH, 0, edgeT, edgeL, texInnerH, texW, texH);
         }
         // Right edge (tiled vertically)
         if (innerH > 0) {
-            addTiledQuad(t, x + w - edgeR, y + edgeT, edgeR, innerH, texW - edgeR, edgeT, edgeR, texInnerH, texW, texH, b.sprite);
+            recordTiledQuads(b, x + w - edgeR, y + edgeT, edgeR, innerH, texW - edgeR, edgeT, edgeR, texInnerH, texW, texH);
         }
         // Centre: stretch or tile depending on stretchInner flag
         if (innerW > 0 && innerH > 0) {
             if (stretchInner) {
                 // Single stretched quad covering the entire centre region
-                emitQuad(t, x + edgeL, y + edgeT, innerW, innerH,
+                recordQuad(b, x + edgeL, y + edgeT, innerW, innerH,
                         (float) edgeL / texW, (float) edgeT / texH,
-                        (float) (texW - edgeR) / texW, (float) (texH - edgeB) / texH,
-                        1.0F, b.sprite);
+                        (float) (texW - edgeR) / texW, (float) (texH - edgeB) / texH, 1.0F);
             } else {
-                addTiledQuad(t, x + edgeL, y + edgeT, innerW, innerH, edgeL, edgeT, texInnerW, texInnerH, texW, texH, b.sprite);
+                recordTiledQuads(b, x + edgeL, y + edgeT, innerW, innerH, edgeL, edgeT, texInnerW, texInnerH, texW, texH);
             }
-        }
-
-        if (!batched) {
-            t.draw();
-            cleanup();
         }
     }
 
@@ -694,35 +669,18 @@ public class GuiGraphicsExtractor {
             middleW = 0;
         }
 
-        // [Render three-domain architecture] Atlas routing: same as drawNinePatch (flush non-atlas first in batch).
         DrawBinding b = resolve(texture);
-        if (inBatch && b.sprite == null) {
-            flushBatch();
-        }
-        boolean batched = inBatch && b.sprite != null;
-        if (!batched) {
-            bindAndPrepare(b.bind);
-        }
-        Tessellator t = Tessellator.instance;
-        if (!batched) {
-            t.startDrawingQuads();
-        }
 
         // Left edge
-        emitQuad(t, x, y, edgeL, h, 0, 0, (float) edgeL / texW, 1.0F, 1.0F, b.sprite);
+        recordQuad(b, x, y, edgeL, h, 0, 0, (float) edgeL / texW, 1.0F, 1.0F);
 
         // Middle (tiled)
         if (middleW > 0 && tileW > 0) {
-            addTiledQuad(t, x + edgeL, y, middleW, h, edgeL, 0, tileW, h, texW, texH, b.sprite);
+            recordTiledQuads(b, x + edgeL, y, middleW, h, edgeL, 0, tileW, h, texW, texH);
         }
 
         // Right edge
-        emitQuad(t, x + w - edgeR, y, edgeR, h, (float) (texW - edgeR) / texW, 0, 1.0F, 1.0F, 1.0F, b.sprite);
-
-        if (!batched) {
-            t.draw();
-            cleanup();
-        }
+        recordQuad(b, x + w - edgeR, y, edgeR, h, (float) (texW - edgeR) / texW, 0, 1.0F, 1.0F, 1.0F);
     }
 
     // ──── Static (integer-multiple upscale) ────
@@ -769,24 +727,8 @@ public class GuiGraphicsExtractor {
                     + " is not an integer multiple of texture size " + texW + "x" + texH);
         }
 
-        // [Render three-domain architecture] Atlas routing: same as drawNinePatch (flush non-atlas first in batch).
         DrawBinding b = resolve(texture);
-        if (inBatch && b.sprite == null) {
-            flushBatch();
-        }
-        boolean batched = inBatch && b.sprite != null;
-        if (!batched) {
-            bindAndPrepare(b.bind, alpha);
-        }
-        Tessellator t = Tessellator.instance;
-        if (!batched) {
-            t.startDrawingQuads();
-        }
-        emitQuad(t, x, y, w, h, 0, 0, 1, 1, alpha, b.sprite);
-        if (!batched) {
-            t.draw();
-            cleanup();
-        }
+        recordQuad(b, x, y, w, h, 0, 0, 1, 1, alpha);
     }
 
     // ──── General tiling ────
@@ -810,19 +752,7 @@ public class GuiGraphicsExtractor {
         if (w <= 0 || h <= 0 || tileW <= 0 || tileH <= 0)
             return;
 
-        // [Render three-domain architecture] Atlas routing: same as drawNinePatch (flush non-atlas first in batch).
         DrawBinding b = resolve(texture);
-        if (inBatch && b.sprite == null) {
-            flushBatch();
-        }
-        boolean batched = inBatch && b.sprite != null;
-        if (!batched) {
-            bindAndPrepare(b.bind);
-        }
-        Tessellator t = Tessellator.instance;
-        if (!batched) {
-            t.startDrawingQuads();
-        }
 
         for (int offX = 0; offX < w; offX += tileW) {
             for (int offY = 0; offY < h; offY += tileH) {
@@ -832,13 +762,8 @@ public class GuiGraphicsExtractor {
                 float u2 = (float) drawW / (float) tileW;
                 float v2 = (float) drawH / (float) tileH;
 
-                emitQuad(t, x + offX, y + offY, drawW, drawH, 0, 0, u2, v2, 1.0F, b.sprite);
+                recordQuad(b, x + offX, y + offY, drawW, drawH, 0, 0, u2, v2, 1.0F);
             }
-        }
-
-        if (!batched) {
-            t.draw();
-            cleanup();
         }
     }
 
@@ -951,46 +876,19 @@ public class GuiGraphicsExtractor {
     // ──── Internal helpers ────
 
     /**
-     * Bind texture and set up GL blend state.
-     * <p>
-     * If texture is null, skips binding (assumes texture already bound).
-     * </p>
+     * Records the tiled quads that repeat a UV region across the screen area.
      */
-    private void bindAndPrepare(ResourceLocation texture) {
-        bindAndPrepare(texture, 1.0F);
-    }
-
-    private void bindAndPrepare(ResourceLocation texture, float alpha) {
-        if (texture != null) {
-            mc.getTextureManager().bindTexture(texture);
-        }
-        GL11.glColor4f(1.0f, 1.0f, 1.0f, alpha);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-    }
-
-    /**
-     * Restore GL state after drawing.
-     */
-    private void cleanup() {
-        GL11.glDisable(GL11.GL_BLEND);
-    }
-
-    /**
-     * Add a tiled textured quad — repeats the UV region across the screen area.
-     */
-    private void addTiledQuad(Tessellator t, int sx, int sy, int screenW, int screenH,
-            float texU, float texV, float texTileW, float texTileH,
-            int texW, int texH, @Nullable TextureAtlasSprite sprite) {
+    private void recordTiledQuads(DrawBinding binding, int sx, int sy, int screenW, int screenH,
+                                  float texU, float texV, float texTileW, float texTileH,
+                                  int texW, int texH) {
         for (int offX = 0; offX < screenW; offX += (int) texTileW) {
             for (int offY = 0; offY < screenH; offY += (int) texTileH) {
                 int drawW = Math.min((int) texTileW, screenW - offX);
                 int drawH = Math.min((int) texTileH, screenH - offY);
 
-                emitQuad(t, sx + offX, sy + offY, drawW, drawH,
+                recordQuad(binding, sx + offX, sy + offY, drawW, drawH,
                         texU / texW, texV / texH,
-                        (texU + drawW) / texW, (texV + drawH) / texH,
-                        1.0F, sprite);
+                        (texU + drawW) / texW, (texV + drawH) / texH, 1.0F);
             }
         }
     }
@@ -1229,7 +1127,7 @@ public class GuiGraphicsExtractor {
             return;
         }
         renderState.addItem(new ItemRenderState(stack, x, y, pose.copy(),
-                ModelRegistry.isOversizedInGui(stack.getItem())));
+                scissorStack.peek(), ModelRegistry.isOversizedInGui(stack.getItem())));
     }
 
     // ==================== State access ====================
@@ -1347,9 +1245,11 @@ public class GuiGraphicsExtractor {
     }
 
     /**
-     * Actually render tooltip — mirrors 26.1.2 {@code GuiGraphics.tooltip()}.
+     * Records the tooltip into the current stratum — mirrors 26.1.2 {@code GuiGraphics.tooltip()}.
      * <p>
-     * Calculate size → position → render background → render text → render images.
+     * Calculate size → position → record background → record text → record images. No GL call is
+     * issued here: the tooltip is collected into a new stratum by
+     * {@link #extractDeferredElements()} and drawn by the frame renderer.
      */
     public void tooltip(
             FontRenderer font,
@@ -1388,33 +1288,24 @@ public class GuiGraphicsExtractor {
         int x = pos[0];
         int y = pos[1];
 
-        // Save OpenGL state and render
-        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
-        GL11.glDisable(GL11.GL_LIGHTING);
-        GL11.glDisable(GL11.GL_DEPTH_TEST);
-        GL11.glEnable(GL11.GL_BLEND);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-
-        // Render background (with style support)
+        // Background (with style support)
         TooltipRenderUtil.renderTooltipBackground(this, x, y, textWidth, tempHeight, style);
 
-        // Render text lines
+        // Text lines
         int localY = y;
         for (int i = 0; i < lines.size(); i++) {
             ClientTooltipComponent line = lines.get(i);
-            line.renderText(font, x, localY);
+            line.extractText(this, font, x, localY);
             localY += line.getHeight(font) + (i == 0 ? 2 : 0);
         }
 
-        // Render image components
+        // Image components
         localY = y;
         for (int i = 0; i < lines.size(); i++) {
             ClientTooltipComponent line = lines.get(i);
-            line.renderImage(font, x, localY, w, h);
+            line.extractImage(font, x, localY, w, h, this);
             localY += line.getHeight(font) + (i == 0 ? 2 : 0);
         }
-
-        GL11.glPopAttrib();
     }
 
     // ==================== Deferred elements flush ====================
@@ -1423,69 +1314,42 @@ public class GuiGraphicsExtractor {
      * Flush deferred elements at end of frame — corresponds to 26.1.2
      * {@code GuiGraphics.extractDeferredElements()}.
      * <p>
-     * Called at the end of screen rendering, drives the remaining deferred paths:
+     * Called at the end of screen rendering:
      * <ol>
-     *   <li><b>PiP</b>: renders the content that requires deferred drawing — GUI entities and
-     *       {@code oversized_in_gui} items, whose geometry must overflow its slot above everything
-     *       drawn later in the frame.</li>
-     *   <li><b>Tooltip</b>: rendered last in a new stratum, ensuring it's always on top.</li>
+     *   <li>the deferred <b>tooltip</b> is collected into a new stratum, so it always ends up on top;</li>
+     *   <li>the whole collected frame — batched 2D elements, replayed text and picture-in-picture
+     *       content — is submitted by {@link GuiRenderer} in a single pass.</li>
      * </ol>
-     * Non-oversized item models are rendered immediately by {@link #item(ItemStack, int, int)} and
-     * therefore never appear in the PiP queue.
      */
     public void extractDeferredElements() {
         try {
-            // PiP: render 3D content that still requires deferred drawing
-            flushPip();
-
-            // Tooltip: always on top — rendered last in a new stratum
+            // Tooltip: always on top — collected last in a new stratum
             if (this.deferredTooltip != null) {
                 this.renderState.nextStratum();
                 this.deferredTooltip.run();
                 this.deferredTooltip = null;
             }
+            this.renderer.render(this.renderState);
         } finally {
             this.frameActive = false;
         }
     }
 
     /**
-     * Dispatches and drains the whole PiP queue (oversized GUI items, GUI entities).
-     * <p>
-     * Called by {@link #extractDeferredElements()} at the end of the frame — the only point where
-     * every queued state is drawn at its intended layering. A draw that has to happen <b>earlier</b>
-     * than the end of the frame uses {@link #flushOversizedGuiItems()} instead, so unrelated states
-     * are never pulled ahead of their own layer.
-     */
-    public void flushPip() {
-        for (PictureInPictureRenderState state : deferredPip) {
-            dispatchPip(state);
-        }
-        deferredPip.clear();
-    }
-
-    /**
-     * Dispatches and drains only the {@code oversized_in_gui} item states, leaving the GUI entity
-     * states queued for {@link #flushPip()}.
+     * Drains and draws only the {@code oversized_in_gui} item states, leaving every other
+     * picture-in-picture state in the frame.
      * <p>
      * Called before a vanilla tooltip is drawn: vanilla renders item tooltips inside
      * {@code drawScreen} ({@code GuiContainer.renderToolTip} → {@code GuiScreen.drawHoveringText}),
-     * i.e. before the end-of-frame flush, so without this early drain the overflow of an oversized
-     * item would paint over the tooltip. Entities deliberately keep their end-of-frame slot — moving
-     * them here would change layering for any screen that combines an entity portrait with content
-     * drawn later in the same frame.
+     * i.e. before the end-of-frame pass, so without this early drain the overflow of an oversized
+     * item would paint over the tooltip. GUI entities deliberately keep their end-of-frame slot —
+     * moving them here would change layering for any screen that combines an entity portrait with
+     * content drawn later in the same frame.
      */
     public void flushOversizedGuiItems() {
-        for (int i = 0; i < this.deferredPip.size(); ) {
-            PictureInPictureRenderState state = this.deferredPip.get(i);
-            if (state instanceof OversizedItemRenderState) {
-                // Remove first: the queue must not still hold the state while it is being drawn
-                this.deferredPip.remove(i);
-                dispatchPip(state);
-            } else {
-                // Not ours — leave it in place and move on (do not skip the shifted neighbour)
-                i++;
-            }
+        for (PictureInPictureRenderState state : renderState.drainPicturesInPicture(
+                pipState -> pipState instanceof OversizedItemRenderState)) {
+            dispatchPip(state);
         }
     }
 
@@ -1506,7 +1370,6 @@ public class GuiGraphicsExtractor {
      */
     public void resetForNewFrame() {
         this.renderState.reset();
-        this.deferredPip.clear();
         this.deferredTooltip = null;
         this.frameActive = true;
     }

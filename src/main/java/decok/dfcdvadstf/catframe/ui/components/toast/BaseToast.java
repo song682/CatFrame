@@ -3,12 +3,16 @@ package decok.dfcdvadstf.catframe.ui.components.toast;
 import decok.dfcdvadstf.catframe.model.ModelRegistry;
 import decok.dfcdvadstf.catframe.model.render.extension.special.SpecialRenderRegistry;
 import decok.dfcdvadstf.catframe.resources.TextureLocation;
+import decok.dfcdvadstf.catframe.ui.GuiDrawing;
 import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.components.AbstractWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.entity.RenderItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
+import org.lwjgl.opengl.GL11;
 
 import javax.annotation.Nullable;
 
@@ -313,7 +317,7 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
         renderBackground(graphics);
         renderIcon(graphics);
 
-        renderContent(graphics, mc.fontRenderer, lastFullyVisibleForMs);
+        renderContent(mc.fontRenderer, lastFullyVisibleForMs);
     }
 
     // ──── Icon rendering ────
@@ -328,13 +332,13 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
      * on the next frame without touching the Toast.
      * </p>
      * <p>
-     * An item icon is drawn through {@link GuiGraphicsExtractor#item(ItemStack, int, int)} when the
-     * CatFrame model pipeline owns the item, so an {@code oversized_in_gui} item overflows the icon
-     * slot exactly like it does in a container slot. Everything else goes through
-     * {@link GuiGraphicsExtractor#vanillaItem(ItemStack, int, int)}, which draws the vanilla item
-     * icon at the same deferred position. Both pipelines draw at the fixed {@value #UNIT_SIZE}×
-     * {@value #UNIT_SIZE} GUI slot, so a larger icon slot is realised with a pose scale around the
-     * slot origin (both pipelines honour the captured pose).
+     * An item icon is drawn through {@link GuiGraphicsExtractor#drawItemNow(ItemStack, int, int)}
+     * when the CatFrame model pipeline owns the item, so an {@code oversized_in_gui} item overflows
+     * the icon slot exactly like it does in a container slot. Everything else falls back to the
+     * vanilla icon renderer — that pipeline is what draws non-CatFrame items everywhere else in the
+     * GUI, and the toast must show them too. Both pipelines draw at the fixed {@value #UNIT_SIZE}×
+     * {@value #UNIT_SIZE} GUI slot, so a larger icon slot is realised with a modelview scale around
+     * the slot origin (both pipelines honour the live matrix).
      * </p>
      */
     protected void renderIcon(GuiGraphicsExtractor graphics) {
@@ -342,7 +346,7 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
 
         if (iconTexture != null) {
             if (iconSize > 0) {
-                graphics.drawStatic(iconTexture, ICON_PADDING, y, iconSize, iconSize, iconSize, iconSize);
+                graphics.drawStaticNow(iconTexture, ICON_PADDING, y, iconSize, iconSize);
             }
             return;
         }
@@ -352,19 +356,23 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
         }
 
         float scale = (float) iconSize / UNIT_SIZE;
-        graphics.pose().push();
+        GL11.glPushMatrix();
         try {
-            graphics.pose().translate(ICON_PADDING, y);
-            graphics.pose().scale(scale, scale);
+            GL11.glTranslatef(ICON_PADDING, y, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
 
             if (ModelRegistry.hasItemModel(iconItem.getItem())
                     || SpecialRenderRegistry.getProvider(iconItem.getItem()) != null) {
-                graphics.item(iconItem, 0, 0);
+                graphics.drawItemNow(iconItem, 0, 0);
                 return;
             }
-            graphics.vanillaItem(iconItem, 0, 0);
+
+            RenderHelper.enableGUIStandardItemLighting();
+            RenderItem.getInstance().renderItemAndEffectIntoGUI(
+                    mc.fontRenderer, mc.getTextureManager(), iconItem, 0, 0);
+            RenderHelper.disableStandardItemLighting();
         } finally {
-            graphics.pose().pop();
+            GL11.glPopMatrix();
         }
     }
 
@@ -378,41 +386,46 @@ public abstract class BaseToast extends AbstractWidget implements Toast {
     protected void renderBackground(GuiGraphicsExtractor graphics) {
         if (backgroundTexture != null) {
             // Auto-load mcmeta, fallback to 4px border at 160x32
-            graphics.drawAutoNinePatch(backgroundTexture, 0, 0, width, height,
+            graphics.drawAutoNinePatchNow(backgroundTexture, 0, 0, width, height,
                     DEFAULT_WIDTH, SLOT_HEIGHT, 4);
         } else {
-            drawRect(graphics, 0, 0, width, height, BACKGROUND_COLOR);
-            drawBorder(graphics);
+            GL11.glDisable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+
+            drawRect(0, 0, width, height, BACKGROUND_COLOR);
+            drawBorder();
+
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
         }
     }
 
     /**
      * Draw the border lines.
      */
-    protected void drawBorder(GuiGraphicsExtractor graphics) {
+    protected void drawBorder() {
         int borderColor = BORDER_COLOR;
-        drawRect(graphics, 0, 0, width, 1, borderColor);                     // top
-        drawRect(graphics, 0, height - 1, width, height, borderColor);       // bottom
-        drawRect(graphics, 0, 0, 1, height, borderColor);                    // left
-        drawRect(graphics, width - 1, 0, width, height, borderColor);        // right
+        drawRect(0, 0, width, 1, borderColor);                     // top
+        drawRect(0, height - 1, width, height, borderColor);       // bottom
+        drawRect(0, 0, 1, height, borderColor);                    // left
+        drawRect(width - 1, 0, width, height, borderColor);        // right
     }
 
     /**
-     * Record a filled rectangle into the deferred frame.
+     * Draw a filled rectangle with the legacy immediate path.
      */
-    protected void drawRect(GuiGraphicsExtractor graphics, int left, int top, int right, int bottom, int color) {
-        graphics.fill(left, top, right, bottom, color);
+    protected void drawRect(int left, int top, int right, int bottom, int color) {
+        GuiDrawing.drawRect(left, top, right, bottom, color);
     }
 
     // ──── Abstract content rendering ────
 
     /**
-     * Record the Toast content into the deferred frame (implemented by subclasses).
+     * Draw the Toast content (implemented by subclasses).
      *
-     * @param graphics          deferred graphics context
      * @param fontRenderer      font renderer
      * @param fullyVisibleForMs fully visible duration
      */
-    protected abstract void renderContent(GuiGraphicsExtractor graphics, FontRenderer fontRenderer,
-                                          long fullyVisibleForMs);
+    protected abstract void renderContent(FontRenderer fontRenderer, long fullyVisibleForMs);
 }

@@ -111,6 +111,9 @@ public class GuiGraphicsExtractor {
     /** Complete layered state collector (aligned with 26.1.2 GuiRenderState) */
     public final GuiRenderState renderState;
 
+    /** Identity pose used by the immediate drawing helpers. */
+    private static final GuiPose IDENTITY_POSE = new GuiPose();
+
     /**
      * 2D pose stack applied to every recorded state — counterpart of 26.1.2
      * {@code GuiGraphicsExtractor.pose()}. States store a detached {@link GuiPose#copy()} snapshot,
@@ -285,6 +288,22 @@ public class GuiGraphicsExtractor {
         } finally {
             RenderHelper.disableStandardItemLighting();
         }
+    }
+
+    /**
+     * Immediately draws a GUI item with the current GL matrix.
+     * <p>
+     * <b>Bypasses the deferred pipeline</b> — intended for overlays that draw themselves with
+     * vanilla immediate-mode calls (toasts), where the caller positions the slot through the GL
+     * matrix. CatFrame-owned items go through the model pipeline, everything else through the
+     * vanilla item renderer.
+     * </p>
+     */
+    public void drawItemNow(ItemStack stack, int x, int y) {
+        if (stack == null || stack.getItem() == null) return;
+        boolean vanilla = !ModelRegistry.hasItemModel(stack.getItem())
+                && SpecialRenderRegistry.getProvider(stack.getItem()) == null;
+        drawItemAt(stack, IDENTITY_POSE, x, y, vanilla);
     }
 
     /**
@@ -629,6 +648,83 @@ public class GuiGraphicsExtractor {
 
     // ──── Nine-patch (9-slice) ────
 
+    /** Receives one laid-out nine-patch slice with normalized UVs. */
+    private interface SliceSink {
+        void quad(int sx, int sy, int sw, int sh, float u0, float v0, float u1, float v1);
+    }
+
+    /**
+     * Lays a nine-patch out into slices and hands each slice to {@code sink}.
+     * <p>Single geometry source for the recording path and the legacy immediate path.</p>
+     */
+    private void layoutNinePatch(SliceSink sink, int x, int y, int w, int h,
+                                 int edgeL, int edgeT, int edgeR, int edgeB,
+                                 int texW, int texH, boolean stretchInner) {
+        int innerW = w - edgeL - edgeR;
+        int innerH = h - edgeT - edgeB;
+        int texInnerW = texW - edgeL - edgeR;
+        int texInnerH = texH - edgeT - edgeB;
+
+        if (innerW < 0 || innerH < 0) {
+            // Target size smaller than edges — clamp right/bottom edges to fit
+            if (w < edgeL + edgeR) {
+                edgeR = Math.max(0, w - edgeL);
+                innerW = 0;
+            }
+            if (h < edgeT + edgeB) {
+                edgeB = Math.max(0, h - edgeT);
+                innerH = 0;
+            }
+        }
+
+        float uL = (float) edgeL / texW;
+        float vT = (float) edgeT / texH;
+        float uR = (float) (texW - edgeR) / texW;
+        float vB = (float) (texH - edgeB) / texH;
+
+        // Corners
+        sink.quad(x, y, edgeL, edgeT, 0.0F, 0.0F, uL, vT);
+        sink.quad(x + w - edgeR, y, edgeR, edgeT, uR, 0.0F, 1.0F, vT);
+        sink.quad(x, y + h - edgeB, edgeL, edgeB, 0.0F, vB, uL, 1.0F);
+        sink.quad(x + w - edgeR, y + h - edgeB, edgeR, edgeB, uR, vB, 1.0F, 1.0F);
+
+        // Edges (tiled)
+        if (innerW > 0) {
+            tile(sink, x + edgeL, y, innerW, edgeT, uL, 0.0F, uR, vT, texInnerW, edgeT);
+            tile(sink, x + edgeL, y + h - edgeB, innerW, edgeB, uL, vB, uR, 1.0F, texInnerW, edgeB);
+        }
+        if (innerH > 0) {
+            tile(sink, x, y + edgeT, edgeL, innerH, 0.0F, vT, uL, vB, edgeL, texInnerH);
+            tile(sink, x + w - edgeR, y + edgeT, edgeR, innerH, uR, vT, 1.0F, vB, edgeR, texInnerH);
+        }
+        // Centre: stretch or tile
+        if (innerW > 0 && innerH > 0) {
+            if (stretchInner) {
+                sink.quad(x + edgeL, y + edgeT, innerW, innerH, uL, vT, uR, vB);
+            } else {
+                tile(sink, x + edgeL, y + edgeT, innerW, innerH, uL, vT, uR, vB, texInnerW, texInnerH);
+            }
+        }
+    }
+
+    /** Repeats a normalized UV region across a screen area. */
+    private void tile(SliceSink sink, int sx, int sy, int screenW, int screenH,
+                      float u0, float v0, float u1, float v1, int tileW, int tileH) {
+        if (tileW <= 0 || tileH <= 0) {
+            return;
+        }
+        float du = (u1 - u0) / tileW;
+        float dv = (v1 - v0) / tileH;
+        for (int offX = 0; offX < screenW; offX += tileW) {
+            for (int offY = 0; offY < screenH; offY += tileH) {
+                int drawW = Math.min(tileW, screenW - offX);
+                int drawH = Math.min(tileH, screenH - offY);
+                sink.quad(sx + offX, sy + offY, drawW, drawH,
+                        u0, v0, u0 + drawW * du, v0 + drawH * dv);
+            }
+        }
+    }
+
     /**
      * <p>
      * Nine-patch stretch — splits the texture into 9 regions: 4 fixed corners,
@@ -668,62 +764,103 @@ public class GuiGraphicsExtractor {
         if (w <= 0 || h <= 0)
             return;
 
-        int innerW = w - edgeL - edgeR;
-        int innerH = h - edgeT - edgeB;
-        int texInnerW = texW - edgeL - edgeR;
-        int texInnerH = texH - edgeT - edgeB;
-
-        if (innerW < 0 || innerH < 0) {
-            // Target size smaller than edges — clamp right/bottom edges to fit
-            if (w < edgeL + edgeR) {
-                edgeR = Math.max(0, w - edgeL);
-                innerW = 0;
-            }
-            if (h < edgeT + edgeB) {
-                edgeB = Math.max(0, h - edgeT);
-                innerH = 0;
-            }
-        }
-
         DrawBinding b = resolve(texture);
+        layoutNinePatch((sx, sy, sw, sh, u0, v0, u1, v1) ->
+                        recordQuad(b, sx, sy, sw, sh, u0, v0, u1, v1, 1.0F),
+                x, y, w, h, edgeL, edgeT, edgeR, edgeB, texW, texH, stretchInner);
+    }
 
-        // Top-left corner
-        recordQuad(b, x, y, edgeL, edgeT, 0, 0, (float) edgeL / texW, (float) edgeT / texH, 1.0F);
-        // Top-right corner
-        recordQuad(b, x + w - edgeR, y, edgeR, edgeT, (float) (texW - edgeR) / texW, 0, 1.0F, (float) edgeT / texH, 1.0F);
-        // Bottom-left corner
-        recordQuad(b, x, y + h - edgeB, edgeL, edgeB, 0, (float) (texH - edgeB) / texH, (float) edgeL / texW, 1.0F, 1.0F);
-        // Bottom-right corner
-        recordQuad(b, x + w - edgeR, y + h - edgeB, edgeR, edgeB,
-                (float) (texW - edgeR) / texW, (float) (texH - edgeB) / texH, 1.0F, 1.0F, 1.0F);
+    /**
+     * Immediately draws a nine-patch with the legacy immediate path.
+     * <p>
+     * <b>Bypasses the deferred pipeline</b> — used by overlays that draw themselves with vanilla
+     * immediate-mode calls (toasts). Shares the slice layout with {@link #drawNinePatch}, so both
+     * paths stay geometrically identical.
+     * </p>
+     */
+    public void drawNinePatchNow(ResourceLocation texture, int x, int y, int w, int h,
+                                 int edgeL, int edgeT, int edgeR, int edgeB,
+                                 int texW, int texH, boolean stretchInner) {
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        DrawBinding b = resolve(texture);
+        beginLegacyDraw(b);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        layoutNinePatch((sx, sy, sw, sh, u0, v0, u1, v1) ->
+                        addLegacyQuad(t, b, sx, sy, sw, sh, u0, v0, u1, v1, 1.0F),
+                x, y, w, h, edgeL, edgeT, edgeR, edgeB, texW, texH, stretchInner);
+        t.draw();
+        endLegacyDraw();
+    }
 
-        // Top edge (tiled horizontally)
-        if (innerW > 0) {
-            recordTiledQuads(b, x + edgeL, y, innerW, edgeT, edgeL, 0, texInnerW, edgeT, texW, texH);
+    /**
+     * Immediately draws a nine-patch using its {@code .mcmeta} stretching data, falling back to a
+     * symmetric border when the texture declares none.
+     * <p><b>Bypasses the deferred pipeline</b> — see {@link #drawNinePatchNow}.</p>
+     */
+    public void drawAutoNinePatchNow(ResourceLocation texture, int x, int y, int w, int h,
+                                     int fallbackTexW, int fallbackTexH, int fallbackBorder) {
+        TextureStretchingMetadata meta = TextureStretchingMetadata.load(texture);
+        if (meta != null && meta.getType() == StretchType.NINE_PATCH) {
+            drawNinePatchNow(texture, x, y, w, h,
+                    meta.getEdgeLeft(), meta.getEdgeTop(), meta.getEdgeRight(), meta.getEdgeBottom(),
+                    meta.getDefaultWidth(), meta.getDefaultHeight(), meta.isStretchInner());
+            return;
         }
-        // Bottom edge (tiled horizontally)
-        if (innerW > 0) {
-            recordTiledQuads(b, x + edgeL, y + h - edgeB, innerW, edgeB, edgeL, texH - edgeB, texInnerW, edgeB, texW, texH);
+        drawNinePatchNow(texture, x, y, w, h,
+                fallbackBorder, fallbackBorder, fallbackBorder, fallbackBorder,
+                fallbackTexW, fallbackTexH, false);
+    }
+
+    /**
+     * Immediately draws a whole texture over the target area.
+     * <p><b>Bypasses the deferred pipeline</b> — see {@link #drawNinePatchNow}.</p>
+     */
+    public void drawStaticNow(ResourceLocation texture, int x, int y, int w, int h) {
+        if (w <= 0 || h <= 0) {
+            return;
         }
-        // Left edge (tiled vertically)
-        if (innerH > 0) {
-            recordTiledQuads(b, x, y + edgeT, edgeL, innerH, 0, edgeT, edgeL, texInnerH, texW, texH);
+        DrawBinding b = resolve(texture);
+        beginLegacyDraw(b);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        addLegacyQuad(t, b, x, y, w, h, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
+        t.draw();
+        endLegacyDraw();
+    }
+
+    /** Saves GL state and binds the texture for a legacy immediate draw. */
+    private void beginLegacyDraw(DrawBinding binding) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        if (binding.bind != null) {
+            mc.getTextureManager().bindTexture(binding.bind);
         }
-        // Right edge (tiled vertically)
-        if (innerH > 0) {
-            recordTiledQuads(b, x + w - edgeR, y + edgeT, edgeR, innerH, texW - edgeR, edgeT, edgeR, texInnerH, texW, texH);
-        }
-        // Centre: stretch or tile depending on stretchInner flag
-        if (innerW > 0 && innerH > 0) {
-            if (stretchInner) {
-                // Single stretched quad covering the entire centre region
-                recordQuad(b, x + edgeL, y + edgeT, innerW, innerH,
-                        (float) edgeL / texW, (float) edgeT / texH,
-                        (float) (texW - edgeR) / texW, (float) (texH - edgeB) / texH, 1.0F);
-            } else {
-                recordTiledQuads(b, x + edgeL, y + edgeT, innerW, innerH, edgeL, edgeT, texInnerW, texInnerH, texW, texH);
-            }
-        }
+    }
+
+    /** Restores the GL state saved by {@link #beginLegacyDraw}. */
+    private void endLegacyDraw() {
+        GL11.glPopAttrib();
+    }
+
+    /** Appends one textured quad to the running {@code Tessellator} batch. */
+    private void addLegacyQuad(Tessellator t, DrawBinding binding, int sx, int sy, int sw, int sh,
+                               float u0, float v0, float u1, float v1, float alpha) {
+        float uu0 = binding.sprite != null ? mapU(binding.sprite, u0) : u0;
+        float uu1 = binding.sprite != null ? mapU(binding.sprite, u1) : u1;
+        float vv0 = binding.sprite != null ? mapV(binding.sprite, v0) : v0;
+        float vv1 = binding.sprite != null ? mapV(binding.sprite, v1) : v1;
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, alpha);
+        t.addVertexWithUV(sx, sy + sh, 0.0D, uu0, vv1);
+        t.addVertexWithUV(sx + sw, sy + sh, 0.0D, uu1, vv1);
+        t.addVertexWithUV(sx + sw, sy, 0.0D, uu1, vv0);
+        t.addVertexWithUV(sx, sy, 0.0D, uu0, vv0);
     }
 
     // ──── Two-end-fixed, middle-repeat (three-patch, horizontal) ────
@@ -1407,6 +1544,9 @@ public class GuiGraphicsExtractor {
             }
             this.renderer.render(this.renderState);
         } finally {
+            // The frame is consumed: clearing it keeps a second flush (for example the barrier before
+            // a legacy overlay) from drawing the same states twice.
+            this.renderState.reset();
             this.frameActive = false;
         }
     }

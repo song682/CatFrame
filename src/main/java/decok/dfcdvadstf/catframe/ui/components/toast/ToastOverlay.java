@@ -74,6 +74,15 @@ public class ToastOverlay extends AbstractWidget implements Overlay {
         return 0;
     }
 
+    /**
+     * Toasts draw themselves with vanilla immediate-mode calls — they sit directly on top of the
+     * vanilla HUD, so {@link OverlayManager} submits the deferred frame before drawing them.
+     */
+    @Override
+    public boolean usesLegacyDrawing() {
+        return true;
+    }
+
     // ──── Rendering ────
 
     /**

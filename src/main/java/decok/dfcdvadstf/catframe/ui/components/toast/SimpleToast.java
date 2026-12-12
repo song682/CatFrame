@@ -1,6 +1,5 @@
 package decok.dfcdvadstf.catframe.ui.components.toast;
 
-import decok.dfcdvadstf.catframe.ui.GuiGraphicsExtractor;
 import decok.dfcdvadstf.catframe.ui.Text;
 import net.minecraft.client.gui.FontRenderer;
 
@@ -82,17 +81,17 @@ public class SimpleToast extends BaseToast {
     }
 
     @Override
-    protected void renderContent(GuiGraphicsExtractor graphics, FontRenderer fontRenderer, long fullyVisibleForMs) {
+    protected void renderContent(FontRenderer fontRenderer, long fullyVisibleForMs) {
         int x = getContentLeft();
         boolean hasDesc = description != null && !description.isEmpty();
 
         if (hasDesc) {
             int titleY = (height - fontRenderer.FONT_HEIGHT * 2 - 4) / 2;
-            graphics.text(fontRenderer, title, x, titleY, 0xFFFFFF, false);
-            graphics.text(fontRenderer, description, x, titleY + fontRenderer.FONT_HEIGHT + 4, 0xAAAAAA, false);
+            fontRenderer.drawString(title, x, titleY, 0xFFFFFF);
+            fontRenderer.drawString(description, x, titleY + fontRenderer.FONT_HEIGHT + 4, 0xAAAAAA);
         } else {
             int titleY = (height - fontRenderer.FONT_HEIGHT) / 2;
-            graphics.text(fontRenderer, title, x, titleY, 0xFFFFFF, false);
+            fontRenderer.drawString(title, x, titleY, 0xFFFFFF);
         }
     }
 

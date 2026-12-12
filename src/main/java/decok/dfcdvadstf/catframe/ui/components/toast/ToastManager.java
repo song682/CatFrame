@@ -6,6 +6,7 @@ import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.util.ResourceLocation;
+import org.lwjgl.opengl.GL11;
 
 import java.util.*;
 
@@ -254,11 +255,11 @@ public class ToastManager {
                 return;
             }
 
-            GuiGraphicsExtractor graphics = GuiGraphicsExtractor.getInstance();
-            graphics.pose().push();
-            graphics.pose().translate(
+            GL11.glPushMatrix();
+            GL11.glTranslatef(
                 toast.xPos(screenWidth, visiblePortion),
-                toast.yPos(screenHeight, firstSlotIndex)
+                toast.yPos(screenHeight, firstSlotIndex),
+                0.0F
             );
 
             // Set the toast position for Component rendering
@@ -266,9 +267,9 @@ public class ToastManager {
             toast.setY(0);
             // Driven through the unified Renderable entry, consistent with the
             // component render pipeline.
-            toast.extractRenderState(graphics, mouseX, mouseY, 0);
+            toast.extractRenderState(GuiGraphicsExtractor.getInstance(), mouseX, mouseY, 0);
 
-            graphics.pose().pop();
+            GL11.glPopMatrix();
         }
     }
 }

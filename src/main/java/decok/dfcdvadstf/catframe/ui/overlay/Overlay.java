@@ -80,4 +80,23 @@ public interface Overlay extends GuiEventListener {
      */
     default void update() {
     }
+
+    /**
+     * Whether this overlay draws itself with vanilla immediate-mode calls instead of recording
+     * states into the deferred GUI frame.
+     * <p>
+     * Overlays that sit directly on top of the vanilla HUD (toasts) keep the legacy drawing path:
+     * their content is positioned by the live GL matrix and painted by {@code FontRenderer} /
+     * {@code RenderItem}, exactly like the rest of the vanilla interface. To keep them on top,
+     * {@link OverlayManager} submits the deferred frame once before the first such overlay, so the
+     * legacy content lands above everything collected so far.
+     * </p>
+     * <p>
+     * Legacy overlays are expected to be registered after the deferred ones; anything drawn after
+     * the barrier also falls back to immediate drawing.
+     * </p>
+     */
+    default boolean usesLegacyDrawing() {
+        return false;
+    }
 }

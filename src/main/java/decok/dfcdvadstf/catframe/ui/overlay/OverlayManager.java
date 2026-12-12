@@ -179,6 +179,7 @@ public class OverlayManager {
         int screenWidth = sr.getScaledWidth();
         int screenHeight = sr.getScaledHeight();
         boolean screenOpen = mc.currentScreen != null;
+        boolean frameSubmitted = false;
 
         for (Map.Entry<ScreenAnchor, List<Overlay>> entry : overlays.entrySet()) {
             ScreenAnchor anchor = entry.getKey();
@@ -190,6 +191,13 @@ public class OverlayManager {
             for (Overlay overlay : list) {
                 if (!overlay.isVisible() || !matchesTarget(overlay, hud, screenOpen))
                     continue;
+
+                if (overlay.usesLegacyDrawing() && !frameSubmitted) {
+                    // Barrier: submit everything collected so far, so the legacy overlay paints on top
+                    // of the deferred content instead of underneath it.
+                    GuiGraphicsExtractor.getInstance().extractDeferredElements();
+                    frameSubmitted = true;
+                }
 
                 // A HUD overlay must never pause the world; pausing only makes sense on an open
                 // GUI (SCREEN). Fail fast so this design contract can't be violated at runtime.
